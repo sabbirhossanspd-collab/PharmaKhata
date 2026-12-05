@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Bell, Settings } from "lucide-react";
+import { PharmaKhataIcon } from "@/components/brand/PharmaKhataLogo";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { formatNumberLocale } from "@/lib/format";
 import {
@@ -62,6 +63,7 @@ export function Header() {
       <header className="sticky top-0 z-30 h-14 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-md">
         <div className="relative flex h-full items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
+            <PharmaKhataIcon className="h-7 w-7 shrink-0" />
             <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
               {shop?.shopName || (isEn ? "My Pharmacy" : "আমার ফার্মেসি")}
             </h1>

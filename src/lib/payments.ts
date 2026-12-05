@@ -1,5 +1,6 @@
 import type { Database } from "@/types/database";
 import type {
+  AppLanguage,
   CurrencySymbol,
   PaymentMethod,
   PaymentPlanName,
@@ -27,47 +28,109 @@ export const PAYMENT_CONFIG = {
     "WhatsApp: +880 1352-151774 (Bank A/C on request)",
   pricing: {
     BDT: {
-      currency: "৳",
+      currency: "৳" as const,
       monthly: readPositiveNumberEnv(
         process.env.NEXT_PUBLIC_MONTHLY_PRICE_BDT,
-        500
+        399
+      ),
+      monthlyAnchor: readPositiveNumberEnv(
+        process.env.NEXT_PUBLIC_MONTHLY_ANCHOR_BDT,
+        799
       ),
       yearly: readPositiveNumberEnv(
         process.env.NEXT_PUBLIC_YEARLY_PRICE_BDT,
-        5000
+        3999
+      ),
+      yearlyAnchor: readPositiveNumberEnv(
+        process.env.NEXT_PUBLIC_YEARLY_ANCHOR_BDT,
+        7999
+      ),
+      yearlyRenewal: readPositiveNumberEnv(
+        process.env.NEXT_PUBLIC_YEARLY_RENEWAL_BDT,
+        1999
       ),
     },
     INR: {
-      currency: "₹",
+      currency: "₹" as const,
       monthly: readPositiveNumberEnv(
         process.env.NEXT_PUBLIC_MONTHLY_PRICE_INR,
-        499
+        399
+      ),
+      monthlyAnchor: readPositiveNumberEnv(
+        process.env.NEXT_PUBLIC_MONTHLY_ANCHOR_INR,
+        799
       ),
       yearly: readPositiveNumberEnv(
         process.env.NEXT_PUBLIC_YEARLY_PRICE_INR,
-        4999
+        3999
+      ),
+      yearlyAnchor: readPositiveNumberEnv(
+        process.env.NEXT_PUBLIC_YEARLY_ANCHOR_INR,
+        7999
+      ),
+      yearlyRenewal: readPositiveNumberEnv(
+        process.env.NEXT_PUBLIC_YEARLY_RENEWAL_INR,
+        1999
       ),
     },
   },
 } as const;
 
+export const MONTHLY_FEATURES: Record<AppLanguage, string[]> = {
+  bn: [
+    "এক্সপায়ারি অ্যালার্ট (৩০ / ৬০ / ৯০ দিন)",
+    "সাপ্লায়ার রিটার্ন ট্র্যাকার (Pending Credit)",
+    "জেনেরিক সার্চ ও ডেড স্টক অ্যালার্ট (৬০+ দিন)",
+    "প্রতিদিনের শর্ট লিস্ট ও ১-ট্যাপ WhatsApp অর্ডার",
+    "রোগীর রিফিল ও বাকি খাতা ১-ক্লিক WhatsApp",
+    "দৈনিক ক্যাশবুক ও সাপ্লায়ার/এমআর বিল ট্র্যাকার",
+    "বাংলা ও English বাইলিঙ্গুয়াল + মোবাইল PWA অ্যাপ",
+    "স্ট্যান্ডার্ড সাপোর্ট",
+  ],
+  en: [
+    "Expiry alerts (30 / 60 / 90 days)",
+    "Supplier Return Tracker (Pending Credit)",
+    "Generic search & Dead stock alert (60+ days)",
+    "Daily Short List & 1-tap WhatsApp order export",
+    "Patient Refill & Baki 1-click WhatsApp reminders",
+    "Daily Cashbook & Supplier / MR Bill Tracker",
+    "EN / বাংলা bilingual + installable PWA app",
+    "Standard support",
+  ],
+};
+
+export const YEARLY_PLUS_FEATURES: Record<AppLanguage, string[]> = {
+  bn: [
+    "CSV রিপোর্ট ও সম্পূর্ণ ব্যাকআপ ডাউনলোড",
+    "ফ্রি অনবোর্ডিং সেটআপ ও স্টাফ কল ট্রেনিং",
+    "প্রায়োরিটি WhatsApp সাপোর্ট ও সব ফিউচার আপডেট ফ্রি",
+  ],
+  en: [
+    "CSV Report & Backup Download",
+    "Free Onboarding Setup & Staff Call Training",
+    "Priority WhatsApp Support & All Future Updates Free",
+  ],
+};
+
 export function isIndiaCurrency(currency?: CurrencySymbol | string): boolean {
   return currency === "₹";
+}
+
+export function getCurrencyPricingTier(currency?: CurrencySymbol | string) {
+  return isIndiaCurrency(currency)
+    ? PAYMENT_CONFIG.pricing.INR
+    : PAYMENT_CONFIG.pricing.BDT;
 }
 
 export function getPlanAmount(
   plan: PaymentPlanName,
   currency?: CurrencySymbol | string
-): { amount: number; currency: "৳" | "₹" } {
-  if (isIndiaCurrency(currency)) {
-    return {
-      amount: PAYMENT_CONFIG.pricing.INR[plan],
-      currency: "₹",
-    };
-  }
+): { amount: number; anchorAmount: number; currency: "৳" | "₹" } {
+  const tier = getCurrencyPricingTier(currency);
   return {
-    amount: PAYMENT_CONFIG.pricing.BDT[plan],
-    currency: "৳",
+    amount: tier[plan],
+    anchorAmount: plan === "yearly" ? tier.yearlyAnchor : tier.monthlyAnchor,
+    currency: tier.currency,
   };
 }
 

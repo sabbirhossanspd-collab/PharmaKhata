@@ -8,6 +8,8 @@ export interface Profile {
   role: "owner" | "super_admin";
 }
 
+export type ShopPlanType = "monthly" | "yearly";
+
 export interface Shop {
   id: string;
   ownerId: string;
@@ -17,6 +19,7 @@ export interface Shop {
   countryCode: WhatsAppCountryCode;
   currencySymbol: CurrencySymbol;
   language: AppLanguage;
+  planType: ShopPlanType;
   isActive: boolean;
   subscriptionEnd: string;
   createdAt: string;

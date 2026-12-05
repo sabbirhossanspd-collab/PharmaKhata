@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Download, Minus, Pill, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Lock, Minus, Pill, Plus, Search, Trash2 } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { downloadCSV } from "@/lib/csv";
 import { addDaysISO, formatDisplayDate } from "@/lib/dates";
@@ -11,6 +11,7 @@ import {
   getMedicineExpiryStatus,
 } from "@/lib/pharmacyStatus";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
+import { CsvUpgradeModal } from "@/components/ui/CsvUpgradeModal";
 import { ExpiryReturnsTab } from "@/components/views/medicines/ExpiryReturnsTab";
 import { ShortListTab } from "@/components/views/medicines/ShortListTab";
 
@@ -37,11 +38,13 @@ export function MedicinesView() {
   const lang = shop?.language ?? "bn";
   const isEn = lang === "en";
   const currency = shop?.currencySymbol ?? "৳";
+  const isCsvLocked = shop?.planType === "monthly";
 
   const [subTab, setSubTab] = useState<MedicineSubTab>("stock");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MedicineFilter>("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [name, setName] = useState("");
@@ -310,12 +313,26 @@ export function MedicinesView() {
 
             <button
               type="button"
-              onClick={handleExportCSV}
-              disabled={medicines.length === 0}
-              aria-label="Export CSV"
-              className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-40"
+              onClick={() => {
+                if (isCsvLocked) {
+                  setUpgradeOpen(true);
+                  return;
+                }
+                handleExportCSV();
+              }}
+              disabled={!isCsvLocked && medicines.length === 0}
+              aria-label={isCsvLocked ? "Upgrade to export CSV" : "Export CSV"}
+              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 disabled:opacity-40 ${
+                isCsvLocked
+                  ? "border-amber-200/80 bg-[#FFFBEB] text-[#D97706] hover:bg-amber-100/70"
+                  : "border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50"
+              }`}
             >
-              <Download className="h-3.5 w-3.5 text-[#059669]" />
+              {isCsvLocked ? (
+                <Lock className="h-3 w-3 text-[#D97706]" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-[#059669]" />
+              )}
               <span>CSV</span>
             </button>
           </div>
@@ -605,6 +622,13 @@ export function MedicinesView() {
               </div>
             </form>
           </BottomSheetModal>
+
+          <CsvUpgradeModal
+            open={upgradeOpen}
+            onClose={() => setUpgradeOpen(false)}
+            lang={lang}
+            currency={currency}
+          />
         </>
       )}
     </div>

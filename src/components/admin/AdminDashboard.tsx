@@ -291,7 +291,11 @@ export function AdminDashboard() {
 
     const { error: shopErr } = await supabase
       .from("shops")
-      .update({ is_active: true, subscription_end: nextEnd })
+      .update({
+        is_active: true,
+        subscription_end: nextEnd,
+        plan_type: request.planName,
+      })
       .eq("id", targetShop.id);
 
     if (shopErr) {
@@ -312,7 +316,12 @@ export function AdminDashboard() {
     setShops((prev) =>
       prev.map((s) =>
         s.id === targetShop.id
-          ? { ...s, isActive: true, subscriptionEnd: nextEnd }
+          ? {
+              ...s,
+              isActive: true,
+              subscriptionEnd: nextEnd,
+              planType: request.planName,
+            }
           : s
       )
     );

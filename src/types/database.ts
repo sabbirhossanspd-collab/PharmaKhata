@@ -423,6 +423,7 @@ export type Database = {
           language: string;
           owner_id: string;
           phone: string | null;
+          plan_type: string;
           shop_name: string;
           subscription_end: string;
           updated_at: string;
@@ -437,6 +438,7 @@ export type Database = {
           language?: string;
           owner_id: string;
           phone?: string | null;
+          plan_type?: string;
           shop_name?: string;
           subscription_end?: string;
           updated_at?: string;
@@ -451,6 +453,7 @@ export type Database = {
           language?: string;
           owner_id?: string;
           phone?: string | null;
+          plan_type?: string;
           shop_name?: string;
           subscription_end?: string;
           updated_at?: string;

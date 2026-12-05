@@ -21,11 +21,13 @@ import { mapShopRow } from "@/context/PharmacyContext";
 import { formatBanglaDate, toLocalISODate } from "@/lib/dates";
 import { buildAdminWhatsAppUrl, formatCurrency } from "@/lib/format";
 import {
+  getCurrencyPricingTier,
   getMethodsForCurrency,
   getPlanAmount,
   isIndiaCurrency,
   mapPaymentRequestRow,
   PAYMENT_CONFIG,
+  YEARLY_PLUS_FEATURES,
 } from "@/lib/payments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type {
@@ -63,13 +65,13 @@ const COPY = {
       "আপনার পেমেন্ট তথ্য আমরা পেয়েছি। অ্যাডমিন TrxID যাচাই করলেই আপনার সাবস্ক্রিপশন স্বয়ংক্রিয়ভাবে চালু/নবায়ন হবে।",
     notifyWhatsapp: "দ্রুত অ্যাপ্রুভালের জন্য WhatsApp-এ জানান",
     step1Title: "১. প্যাকেজ নির্বাচন করুন",
-    monthlyLabel: "মাসিক প্যাকেজ (Monthly)",
+    monthlyLabel: "মাসিক প্ল্যান",
+    monthlyBadge: "৫০% ছাড়",
     monthlyDuration: "৩০ দিন মেয়াদ",
-    monthlySub: "প্রতি মাসে সহজ রিনিউ",
-    yearlyLabel: "বাৎসরিক প্যাকেজ (Yearly)",
+    monthlySub: "প্রতি মাসে সহজ রিনিউ ও সব মূল ফিচার",
+    yearlyLabel: "বাৎসরিক প্ল্যান",
     yearlyDuration: "৩৬৫ দিন মেয়াদ",
-    yearlySub: "২ মাস ফ্রি সাশ্রয়!",
-    bestValue: "সেরা ভ্যালু",
+    bestValue: "সেরা অফার",
     step2Title: "২. পেমেন্ট পাঠানোর নির্দেশনা",
     bdInstructionsTitle: "বাংলাদেশ (৳) — bKash / Nagad Send Money",
     bdStep1: "আপনার বিকাশ (bKash) বা নগদ (Nagad) অ্যাপ থেকে 'Send Money' করুন।",
@@ -129,11 +131,11 @@ const COPY = {
     notifyWhatsapp: "Notify Admin on WhatsApp for Faster Approval",
     step1Title: "1. Select Plan",
     monthlyLabel: "Monthly Plan",
+    monthlyBadge: "50% OFF",
     monthlyDuration: "30 Days Access",
-    monthlySub: "Flexible month-to-month renewal",
+    monthlySub: "Flexible month-to-month access with all core tools",
     yearlyLabel: "Yearly Plan",
     yearlyDuration: "365 Days Access",
-    yearlySub: "Save 2 months free!",
     bestValue: "Best Value",
     step2Title: "2. Payment Instructions",
     bdInstructionsTitle: "Bangladesh (৳) — bKash / Nagad Send Money",
@@ -588,62 +590,136 @@ export function PaymentPortal() {
         )}
 
         {/* Step 1: Plan Selector */}
-        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <h2 className="text-sm font-bold text-slate-900">{t.step1Title}</h2>
-
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setPlan("monthly")}
-              className={`flex flex-col items-start rounded-2xl border-2 p-4 text-left transition ${
-                plan === "monthly"
-                  ? "border-[#059669] bg-emerald-50/50"
-                  : "border-[#E2E8F0] bg-white hover:border-slate-300"
-              }`}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-900">
-                  {t.monthlyLabel}
-                </span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                  {t.monthlyDuration}
-                </span>
-              </div>
-              <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-                {formatCurrency(monthlyPricing.amount, monthlyPricing.currency)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">{t.monthlySub}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPlan("yearly")}
-              className={`relative flex flex-col items-start rounded-2xl border-2 p-4 text-left transition ${
-                plan === "yearly"
-                  ? "border-[#059669] bg-emerald-50/50"
-                  : "border-[#E2E8F0] bg-white hover:border-slate-300"
-              }`}
-            >
-              <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-[#059669]">
-                <Sparkles className="h-3 w-3" />
-                {t.bestValue}
-              </span>
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-900">
-                  {t.yearlyLabel}
-                </span>
-                <span className="rounded-full bg-emerald-100/70 px-2 py-0.5 text-[11px] font-semibold text-[#059669]">
-                  {t.yearlyDuration}
-                </span>
-              </div>
-              <p className="mt-2 text-2xl font-bold text-[#059669] tabular-nums">
-                {formatCurrency(yearlyPricing.amount, yearlyPricing.currency)}
-              </p>
-              <p className="mt-1 text-xs font-medium text-emerald-700">
-                {t.yearlySub}
-              </p>
-            </button>
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-900">{t.step1Title}</h2>
+            <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+              {lang === "bn" ? "বর্তমান প্ল্যান:" : "Current:"}{" "}
+              {shop.planType === "yearly"
+                ? lang === "bn"
+                  ? "বাৎসরিক (Yearly)"
+                  : "Yearly"
+                : lang === "bn"
+                  ? "মাসিক (Monthly)"
+                  : "Monthly"}
+            </span>
           </div>
+
+          {(() => {
+            const tier = getCurrencyPricingTier(shop.currencySymbol);
+            const yearlySavings = Math.max(0, tier.monthly * 12 - tier.yearly);
+            const yearlyMoEq = Math.round(tier.yearly / 12);
+            const renewalMoEq = Math.round(tier.yearlyRenewal / 12);
+
+            return (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setPlan("monthly")}
+                  className={`flex flex-col items-start rounded-2xl border-2 p-4 text-left transition ${
+                    plan === "monthly"
+                      ? "border-[#059669] bg-[#ECFDF5]/40"
+                      : "border-[#E2E8F0] bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-slate-900">
+                      {t.monthlyLabel}
+                    </span>
+                    <span className="rounded-full border border-amber-200/80 bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#D97706]">
+                      {t.monthlyBadge}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-2 tabular-nums">
+                    <span className="text-xs font-medium text-slate-400 line-through">
+                      {formatCurrency(
+                        monthlyPricing.anchorAmount,
+                        monthlyPricing.currency,
+                        lang
+                      )}
+                    </span>
+                    <span className="text-2xl font-bold text-slate-900">
+                      {formatCurrency(
+                        monthlyPricing.amount,
+                        monthlyPricing.currency,
+                        lang
+                      )}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {lang === "bn" ? "/ মাস" : "/ mo"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">{t.monthlySub}</p>
+                  <p className="mt-2 text-[11px] font-medium text-slate-400">
+                    {t.monthlyDuration}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPlan("yearly")}
+                  className={`relative flex flex-col items-start rounded-2xl border-2 p-4 text-left transition ${
+                    plan === "yearly"
+                      ? "border-[#059669] bg-[#ECFDF5]/50"
+                      : "border-emerald-200 bg-white hover:border-[#059669]"
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#059669]">
+                      <Sparkles className="h-3 w-3" />
+                      {t.bestValue}
+                    </span>
+                    <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#059669]">
+                      {t.yearlyDuration}
+                    </span>
+                  </div>
+                  <span className="mt-2 text-sm font-bold text-slate-900">
+                    {t.yearlyLabel}
+                  </span>
+                  <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+                    <span className="text-xs font-medium text-slate-400 line-through">
+                      {formatCurrency(
+                        yearlyPricing.anchorAmount,
+                        yearlyPricing.currency,
+                        lang
+                      )}
+                    </span>
+                    <span className="text-2xl font-bold text-[#059669]">
+                      {formatCurrency(
+                        yearlyPricing.amount,
+                        yearlyPricing.currency,
+                        lang
+                      )}
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-600">
+                      {lang === "bn" ? "/ ১ম বছর" : "/ 1st yr"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] font-semibold text-[#059669] tabular-nums">
+                    {lang === "bn"
+                      ? `মাত্র ${formatCurrency(yearlyMoEq, yearlyPricing.currency, lang)}/মাস • ${formatCurrency(yearlySavings, yearlyPricing.currency, lang)} সাশ্রয়`
+                      : `Only ${formatCurrency(yearlyMoEq, yearlyPricing.currency, lang)}/mo • Save ${formatCurrency(yearlySavings, yearlyPricing.currency, lang)}`}
+                  </p>
+                  <p className="mt-1.5 rounded-lg border border-emerald-200/80 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 tabular-nums">
+                    {lang === "bn"
+                      ? `২য় বছর থেকে রিনিউ মাত্র ${formatCurrency(tier.yearlyRenewal, yearlyPricing.currency, lang)}/বছর (${formatCurrency(renewalMoEq, yearlyPricing.currency, lang)}/মাস)`
+                      : `Renews yr 2+ at ${formatCurrency(tier.yearlyRenewal, yearlyPricing.currency, lang)}/yr (${formatCurrency(renewalMoEq, yearlyPricing.currency, lang)}/mo)`}
+                  </p>
+                  <ul className="mt-2.5 space-y-1">
+                    {YEARLY_PLUS_FEATURES[lang].map((feat) => (
+                      <li
+                        key={feat}
+                        className="flex items-start gap-1.5 text-[11px] font-medium text-slate-700"
+                      >
+                        <Check className="mt-0.5 h-3 w-3 shrink-0 text-[#059669]" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              </div>
+            );
+          })()}
         </section>
 
         {/* Step 2: Dynamic Payment Instructions */}

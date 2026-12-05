@@ -130,6 +130,7 @@ export function mapShopRow(row: ShopRow): Shop {
     countryCode: row.country_code || "88",
     currencySymbol: row.currency_symbol || "৳",
     language: row.language === "en" ? "en" : "bn",
+    planType: row.plan_type === "monthly" ? "monthly" : "yearly",
     isActive: row.is_active,
     subscriptionEnd: row.subscription_end,
     createdAt: row.created_at,

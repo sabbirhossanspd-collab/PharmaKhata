@@ -18,7 +18,7 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [plan, setPlan] = useState<"pilot" | "standard">("pilot");
+  const [plan, setPlan] = useState<"monthly" | "yearly">("yearly");
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -210,30 +210,32 @@ export default function RegisterPage() {
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setPlan("pilot")}
+                      onClick={() => setPlan("monthly")}
                       className={`rounded-xl border px-3 py-2.5 text-left text-xs transition ${
-                        plan === "pilot"
+                        plan === "monthly"
                           ? "border-[#059669] bg-emerald-50 text-[#059669]"
                           : "border-[#E2E8F0] bg-[#F8FAFC] text-slate-600"
                       }`}
                     >
-                      <p className="font-semibold">পাইলট</p>
+                      <p className="font-semibold">মাসিক প্ল্যান</p>
                       <p className="mt-0.5 text-[11px] tabular-nums">
-                        ৳৫,০০০ + ৳৫০০/মাস
+                        <span className="line-through opacity-60">৳৭৯৯</span>{" "}
+                        ৳৩৯৯/মাস
                       </p>
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPlan("standard")}
+                      onClick={() => setPlan("yearly")}
                       className={`rounded-xl border px-3 py-2.5 text-left text-xs transition ${
-                        plan === "standard"
+                        plan === "yearly"
                           ? "border-[#059669] bg-emerald-50 text-[#059669]"
                           : "border-[#E2E8F0] bg-[#F8FAFC] text-slate-600"
                       }`}
                     >
-                      <p className="font-semibold">স্ট্যান্ডার্ড</p>
+                      <p className="font-semibold">বাৎসরিক (সেরা)</p>
                       <p className="mt-0.5 text-[11px] tabular-nums">
-                        ৳১,০০০/মাস
+                        <span className="line-through opacity-60">৳৭,৯৯৯</span>{" "}
+                        ৳৩,৯৯৯/বছর
                       </p>
                     </button>
                   </div>

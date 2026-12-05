@@ -20,11 +20,15 @@ create table if not exists public.shops (
   country_code text not null default '88' check (char_length(trim(country_code)) between 1 and 6),
   currency_symbol text not null default '৳' check (char_length(trim(currency_symbol)) between 1 and 8),
   language text not null default 'bn' check (language in ('bn', 'en')),
+  plan_type text not null default 'yearly' check (plan_type in ('monthly', 'yearly')),
   is_active boolean not null default true,
   subscription_end date not null default ((current_date + interval '30 days')::date),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.shops
+  add column if not exists plan_type text not null default 'yearly' check (plan_type in ('monthly', 'yearly'));
 
 -- 3. MEDICINES TABLE
 create table if not exists public.medicines (
@@ -273,6 +277,7 @@ begin
     if not is_admin then
       new.is_active := old.is_active;
       new.subscription_end := old.subscription_end;
+      new.plan_type := old.plan_type;
       new.owner_id := old.owner_id;
     end if;
   end if;
