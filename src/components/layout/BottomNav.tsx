@@ -2,6 +2,7 @@
 
 import type { ComponentType } from "react";
 import { Home, Pill, Users, Wallet } from "lucide-react";
+import { usePharmacy } from "@/context/PharmacyContext";
 import { NAV_TABS, type TabId } from "@/types/navigation";
 
 interface BottomNavProps {
@@ -9,23 +10,40 @@ interface BottomNavProps {
   onTabChange: (tab: TabId) => void;
 }
 
-const TAB_ICONS: Record<TabId, ComponentType<{ className?: string; strokeWidth?: number }>> = {
+const TAB_ICONS: Record<
+  TabId,
+  ComponentType<{ className?: string; strokeWidth?: number }>
+> = {
   home: Home,
   medicines: Pill,
   patients: Users,
   accounts: Wallet,
 };
 
+const EN_LABELS: Record<TabId, string> = {
+  home: "Home",
+  medicines: "Medicines",
+  patients: "Patients",
+  accounts: "Cashbook",
+};
+
 /**
- * Fixed mobile-first bottom navigation bar constrained to the centered app frame.
+ * Fixed 4-tab mobile-first bottom navigation bar constrained to the centered app frame.
  */
 export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
+  const { shop } = usePharmacy();
+  const isEn = shop?.language === "en";
+
   return (
     <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-[#E2E8F0] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:border-x sm:border-[#E2E8F0]">
-      <nav aria-label="প্রধান নেভিগেশন" className="grid h-16 grid-cols-4">
+      <nav
+        aria-label={isEn ? "Main Navigation" : "প্রধান নেভিগেশন"}
+        className="grid h-16 grid-cols-4"
+      >
         {NAV_TABS.map((tab) => {
           const Icon = TAB_ICONS[tab.id];
           const isActive = activeTab === tab.id;
+          const label = isEn ? EN_LABELS[tab.id] : tab.label;
 
           return (
             <button
@@ -41,9 +59,7 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
             >
               <span
                 className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
-                  isActive
-                    ? "bg-emerald-50"
-                    : "group-hover:bg-slate-100/80"
+                  isActive ? "bg-emerald-50" : "group-hover:bg-slate-100/80"
                 }`}
               >
                 <Icon
@@ -56,7 +72,7 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
                   isActive ? "font-semibold" : "font-medium"
                 }`}
               >
-                {tab.label}
+                {label}
               </span>
             </button>
           );

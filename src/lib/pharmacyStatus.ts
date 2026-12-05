@@ -1,6 +1,6 @@
-import type { Medicine, Patient } from "@/types/pharmacy";
+import type { AppLanguage, Medicine, Patient } from "@/types/pharmacy";
 import { addDaysISO, diffDaysISO } from "./dates";
-import { formatNumberBN } from "./format";
+import { formatNumberLocale } from "./format";
 
 export type ExpiryTone = "red" | "amber" | "green";
 
@@ -13,17 +13,25 @@ export interface ExpiryStatus {
 
 export function getMedicineExpiryStatus(
   medicine: Medicine,
-  todayISO: string
+  todayISO: string,
+  lang: AppLanguage = "bn"
 ): ExpiryStatus {
   const daysLeft = diffDaysISO(medicine.expiryDate, todayISO);
+  const num = formatNumberLocale(Math.abs(daysLeft), lang);
 
   if (daysLeft <= 15) {
     const label =
       daysLeft < 0
-        ? "মেয়াদোত্তীর্ণ"
+        ? lang === "en"
+          ? "Expired"
+          : "মেয়াদোত্তীর্ণ"
         : daysLeft === 0
-          ? "আজই মেয়াদ শেষ"
-          : `${formatNumberBN(daysLeft)} দিন বাকি`;
+          ? lang === "en"
+            ? "Expires today"
+            : "আজই মেয়াদ শেষ"
+          : lang === "en"
+            ? `${num}d left`
+            : `${num} দিন বাকি`;
 
     return {
       daysLeft,
@@ -37,7 +45,7 @@ export function getMedicineExpiryStatus(
     return {
       daysLeft,
       tone: "amber",
-      label: `${formatNumberBN(daysLeft)} দিন বাকি`,
+      label: lang === "en" ? `${num}d left` : `${num} দিন বাকি`,
       badgeClass: "border-amber-200 bg-amber-50 text-amber-700",
     };
   }
@@ -45,8 +53,25 @@ export function getMedicineExpiryStatus(
   return {
     daysLeft,
     tone: "green",
-    label: `নিরাপদ • ${formatNumberBN(daysLeft)} দিন`,
+    label: lang === "en" ? `Safe • ${num}d` : `নিরাপদ • ${num} দিন`,
     badgeClass: "border-emerald-200 bg-emerald-50 text-[#059669]",
+  };
+}
+
+export interface DeadStockStatus {
+  isDead: boolean;
+  daysSinceSold: number;
+}
+
+export function getDeadStockStatus(
+  medicine: Medicine,
+  todayISO: string
+): DeadStockStatus {
+  const soldDate = medicine.lastSoldAt || todayISO;
+  const daysSinceSold = Math.max(0, diffDaysISO(todayISO, soldDate));
+  return {
+    isDead: medicine.stock > 0 && daysSinceSold > 60,
+    daysSinceSold,
   };
 }
 
@@ -60,18 +85,20 @@ export interface RefillStatus {
 
 export function getPatientRefillStatus(
   patient: Patient,
-  todayISO: string
+  todayISO: string,
+  lang: AppLanguage = "bn"
 ): RefillStatus {
   const nextRefillDate = addDaysISO(patient.lastPurchaseDate, patient.cycleDays);
   const daysUntilRefill = diffDaysISO(nextRefillDate, todayISO);
   const isDueSoon = daysUntilRefill <= 3;
+  const num = formatNumberLocale(Math.abs(daysUntilRefill), lang);
 
   if (daysUntilRefill < 0) {
     return {
       nextRefillDate,
       daysUntilRefill,
       isDueSoon,
-      label: `${formatNumberBN(Math.abs(daysUntilRefill))} দিন পার হয়েছে`,
+      label: lang === "en" ? `${num}d overdue` : `${num} দিন পার হয়েছে`,
       badgeClass: "border-red-200 bg-red-50 text-red-700",
     };
   }
@@ -81,7 +108,7 @@ export function getPatientRefillStatus(
       nextRefillDate,
       daysUntilRefill,
       isDueSoon,
-      label: "আজই রিফিল",
+      label: lang === "en" ? "Refill today" : "আজই রিফিল",
       badgeClass: "border-emerald-200 bg-emerald-50 text-[#059669]",
     };
   }
@@ -91,7 +118,7 @@ export function getPatientRefillStatus(
       nextRefillDate,
       daysUntilRefill,
       isDueSoon,
-      label: `${formatNumberBN(daysUntilRefill)} দিন বাকি`,
+      label: lang === "en" ? `${num}d left` : `${num} দিন বাকি`,
       badgeClass: "border-amber-200 bg-amber-50 text-amber-700",
     };
   }
@@ -100,7 +127,7 @@ export function getPatientRefillStatus(
     nextRefillDate,
     daysUntilRefill,
     isDueSoon,
-    label: `${formatNumberBN(daysUntilRefill)} দিন পর`,
-    badgeClass: "border-[#E2E8F0] bg-[#F8FAFC] text-slate-600",
+    label: lang === "en" ? `${num}d left` : `${num} দিন বাকি`,
+    badgeClass: "border-slate-200 bg-slate-50 text-slate-600",
   };
 }

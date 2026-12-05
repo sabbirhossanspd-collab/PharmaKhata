@@ -4,12 +4,17 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Download, Plus, Trash2, Wallet } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { downloadCSV } from "@/lib/csv";
-import { formatBanglaDate, getMonthKey } from "@/lib/dates";
-import { formatCurrency, formatNumberBN } from "@/lib/format";
+import { formatDisplayDate, getMonthKey } from "@/lib/dates";
+import { formatCurrency, formatNumberLocale } from "@/lib/format";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
+import { CustomerDuesTab } from "@/components/views/accounts/CustomerDuesTab";
+import { SupplierBillsTab } from "@/components/views/accounts/SupplierBillsTab";
+
+type AccountsSubTab = "cashbook" | "customer_dues" | "supplier_bills";
 
 /**
- * Simple pharmacy cashbook with monthly summary banner, CSV export, delete, and daily entry logging.
+ * Accounts module with 3 sub-tabs: [ক্যাশবুক | বাকি খাতা | সাপ্লায়ার],
+ * supporting Cashbook, Customer Credit Ledger, and Supplier/MR Bills.
  */
 export function AccountsView() {
   const {
@@ -17,12 +22,17 @@ export function AccountsView() {
     todayISO,
     shop,
     cashbook,
+    customerDues,
+    supplierBills,
     addCashbookEntry,
     deleteCashbookEntry,
   } = usePharmacy();
 
+  const lang = shop?.language ?? "bn";
+  const isEn = lang === "en";
   const currency = shop?.currencySymbol ?? "৳";
 
+  const [subTab, setSubTab] = useState<AccountsSubTab>("cashbook");
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -93,14 +103,24 @@ export function AccountsView() {
     };
   }, [isHydrated, cashbook, todayISO]);
 
+  const activeDuesCount = useMemo(
+    () => customerDues.filter((d) => d.totalDue > 0).length,
+    [customerDues]
+  );
+
+  const unpaidSuppliersCount = useMemo(
+    () => supplierBills.filter((b) => b.totalBill - b.paidAmount > 0).length,
+    [supplierBills]
+  );
+
   const handleExportCSV = () => {
     const headers = [
-      "তারিখ",
-      `মোট বিক্রি (${currency})`,
-      `মোট খরচ (${currency})`,
-      `বাকি (${currency})`,
-      `নিট ক্যাশ (${currency})`,
-      "নোট",
+      isEn ? "Date" : "তারিখ",
+      isEn ? `Sales (${currency})` : `মোট বিক্রি (${currency})`,
+      isEn ? `Expenses (${currency})` : `মোট খরচ (${currency})`,
+      isEn ? `Due (${currency})` : `বাকি (${currency})`,
+      isEn ? `Net Cash (${currency})` : `নিট ক্যাশ (${currency})`,
+      isEn ? "Note" : "নোট",
     ];
 
     const rows = sortedEntries.map((entry) => [
@@ -127,274 +147,357 @@ export function AccountsView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-            দৈনিক হিসাব খাতা
-          </h2>
-          <p className="text-xs leading-relaxed text-slate-500 tabular-nums">
-            মোট {formatNumberBN(cashbook.length)} দিনের হিসাব সংরক্ষিত
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={openModal}
-          className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
-        >
-          <Plus className="h-4 w-4" strokeWidth={2.2} />
-          <span>আজকের হিসাব লিখুন</span>
-        </button>
+      {/* Compact 3 Sub-Tabs: [ক্যাশবুক | বাকি খাতা | সাপ্লায়ার] */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        {(
+          [
+            {
+              id: "cashbook",
+              label: isEn ? "Cashbook" : "ক্যাশবুক",
+              badge: cashbook.length,
+            },
+            {
+              id: "customer_dues",
+              label: isEn ? "Baki Ledger" : "বাকি খাতা",
+              badge: activeDuesCount,
+            },
+            {
+              id: "supplier_bills",
+              label: isEn ? "Suppliers" : "সাপ্লায়ার",
+              badge: unpaidSuppliersCount,
+            },
+          ] as const
+        ).map((tab) => {
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id)}
+              className={`flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition ${
+                active
+                  ? "bg-[#059669] text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <span className="truncate">{tab.label}</span>
+              {tab.badge > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {formatNumberLocale(tab.badge, lang)}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <section
-        aria-label="মাসিক হিসাবের সারসংক্ষেপ"
-        className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-      >
-        <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
-              <Wallet className="h-4 w-4" strokeWidth={2} />
-            </span>
+      {subTab === "customer_dues" ? (
+        <CustomerDuesTab />
+      ) : subTab === "supplier_bills" ? (
+        <SupplierBillsTab />
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-medium text-slate-500">
-                চলতি মাসের নিট ক্যাশ
-              </p>
-              <p
-                className={`text-xl font-bold tracking-tight tabular-nums ${
-                  monthlyTotals.netCash >= 0
-                    ? "text-[#059669]"
-                    : "text-red-600"
-                }`}
-              >
-                {formatCurrency(monthlyTotals.netCash, currency)}
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+                {isEn ? "Daily Cashbook" : "দৈনিক হিসাব খাতা"}
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-500 tabular-nums">
+                {isEn
+                  ? `${formatNumberLocale(cashbook.length, lang)} days recorded`
+                  : `মোট ${formatNumberLocale(cashbook.length, lang)} দিনের হিসাব সংরক্ষিত`}
               </p>
             </div>
-          </div>
-          <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[10px] font-medium text-slate-500">
-            বিক্রি - খরচ - বাকি
-          </span>
-        </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-[#F8FAFC] p-2.5">
-            <p className="text-[11px] text-slate-500">মোট বিক্রি</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
-              {formatCurrency(monthlyTotals.sales, currency)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-red-50/60 p-2.5">
-            <p className="text-[11px] text-red-600">মোট খরচ</p>
-            <p className="mt-0.5 text-sm font-semibold text-red-700 tabular-nums">
-              {formatCurrency(monthlyTotals.expenses, currency)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-amber-50/70 p-2.5">
-            <p className="text-[11px] text-amber-700">মোট বাকি</p>
-            <p className="mt-0.5 text-sm font-semibold text-amber-700 tabular-nums">
-              {formatCurrency(monthlyTotals.due, currency)}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section aria-label="দৈনিক হিসাবের তালিকা" className="space-y-2.5">
-        <div className="flex items-center justify-between px-0.5">
-          <h3 className="text-sm font-semibold text-slate-900">
-            দৈনিক লেনদেন
-          </h3>
-
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={sortedEntries.length === 0}
-            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5 text-[#059669]" />
-            <span>রিপোর্ট ডাউনলোড (CSV)</span>
-          </button>
-        </div>
-
-        <div className="space-y-2.5">
-          {sortedEntries.length === 0 ? (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
-              <p className="text-sm font-medium text-slate-700">
-                এখনো কোনো ডেটা যোগ করা হয়নি
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                প্রতিদিনের বিক্রি, খরচ ও বাকি হিসাব লিখে রাখতে নিচের বাটনে চাপ দিন।
-              </p>
-              <button
-                type="button"
-                onClick={openModal}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
-              >
-                <Plus className="h-4 w-4" />
-                <span>হিসাব যোগ করুন</span>
-              </button>
-            </div>
-          ) : (
-            sortedEntries.map((entry) => {
-              const dailyNet = entry.sales - entry.expenses - entry.due;
-
-              return (
-                <article
-                  key={entry.id}
-                  className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900 tabular-nums">
-                        {formatBanglaDate(entry.date)}
-                      </p>
-                      {entry.note && (
-                        <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                          {entry.note}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-start gap-2">
-                      <div className="text-right">
-                        <p className="text-[10px] font-medium text-slate-400">
-                          নিট ক্যাশ
-                        </p>
-                        <p
-                          className={`text-sm font-bold tabular-nums ${
-                            dailyNet >= 0 ? "text-[#059669]" : "text-red-600"
-                          }`}
-                        >
-                          {formatCurrency(dailyNet, currency)}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void deleteCashbookEntry(entry.id)}
-                        aria-label={`${formatBanglaDate(entry.date)}-এর হিসাব মুছে ফেলুন`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-[#E2E8F0] pt-2.5 text-xs tabular-nums">
-                    <span className="text-slate-600">
-                      বিক্রি:{" "}
-                      <strong className="font-semibold text-slate-900">
-                        {formatCurrency(entry.sales, currency)}
-                      </strong>
-                    </span>
-                    <span className="text-slate-600">
-                      খরচ:{" "}
-                      <strong className="font-semibold text-red-600">
-                        {formatCurrency(entry.expenses, currency)}
-                      </strong>
-                    </span>
-                    <span className="text-slate-600">
-                      বাকি:{" "}
-                      <strong className="font-semibold text-amber-600">
-                        {formatCurrency(entry.due, currency)}
-                      </strong>
-                    </span>
-                  </div>
-                </article>
-              );
-            })
-          )}
-        </div>
-      </section>
-
-      <BottomSheetModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="আজকের হিসাব লিখুন"
-      >
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              তারিখ *
-            </label>
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              মোট বিক্রি ({currency}) *
-            </label>
-            <input
-              type="number"
-              required
-              min="0"
-              value={sales}
-              onChange={(e) => setSales(e.target.value)}
-              placeholder="15000"
-              className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                মোট খরচ ({currency}) *
-              </label>
-              <input
-                type="number"
-                required
-                min="0"
-                value={expenses}
-                onChange={(e) => setExpenses(e.target.value)}
-                placeholder="2000"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                বাকি ({currency}) *
-              </label>
-              <input
-                type="number"
-                required
-                min="0"
-                value={due}
-                onChange={(e) => setDue(e.target.value)}
-                placeholder="500"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              নোট (ঐচ্ছিক)
-            </label>
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="যেমন: সন্ধ্যার ক্যাশ ক্লোজিং"
-              className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div className="pt-2">
             <button
-              type="submit"
-              disabled={submitting}
-              className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
+              type="button"
+              onClick={openModal}
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
             >
-              {submitting ? "সংরক্ষণ হচ্ছে..." : "হিসাব সংরক্ষণ করুন"}
+              <Plus className="h-4 w-4" strokeWidth={2.2} />
+              <span>{isEn ? "Add Entry" : "আজকের হিসাব লিখুন"}</span>
             </button>
           </div>
-        </form>
-      </BottomSheetModal>
+
+          <section
+            aria-label={isEn ? "Monthly Cash Summary" : "মাসিক হিসাবের সারসংক্ষেপ"}
+            className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                  <Wallet className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <div>
+                  <p className="text-xs font-medium text-slate-500">
+                    {isEn ? "Monthly Net Cash" : "চলতি মাসের নিট ক্যাশ"}
+                  </p>
+                  <p
+                    className={`text-xl font-bold tracking-tight tabular-nums ${
+                      monthlyTotals.netCash >= 0
+                        ? "text-[#059669]"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {formatCurrency(monthlyTotals.netCash, currency, lang)}
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[10px] font-medium text-slate-500">
+                {isEn ? "Sales - Exp - Due" : "বিক্রি - খরচ - বাকি"}
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-[#F8FAFC] p-2.5">
+                <p className="text-[11px] text-slate-500">
+                  {isEn ? "Total Sales" : "মোট বিক্রি"}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+                  {formatCurrency(monthlyTotals.sales, currency, lang)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-red-50/60 p-2.5">
+                <p className="text-[11px] text-red-600">
+                  {isEn ? "Expenses" : "মোট খরচ"}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-red-700 tabular-nums">
+                  {formatCurrency(monthlyTotals.expenses, currency, lang)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-amber-50/70 p-2.5">
+                <p className="text-[11px] text-amber-700">
+                  {isEn ? "Total Due" : "মোট বাকি"}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-amber-700 tabular-nums">
+                  {formatCurrency(monthlyTotals.due, currency, lang)}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section
+            aria-label={isEn ? "Daily Cashbook List" : "দৈনিক হিসাবের তালিকা"}
+            className="space-y-2.5"
+          >
+            <div className="flex items-center justify-between px-0.5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {isEn ? "Daily Entries" : "দৈনিক লেনদেন"}
+              </h3>
+
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                disabled={sortedEntries.length === 0}
+                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-40"
+              >
+                <Download className="h-3.5 w-3.5 text-[#059669]" />
+                <span>CSV</span>
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {sortedEntries.length === 0 ? (
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+                  <p className="text-sm font-medium text-slate-700">
+                    {isEn ? "No data added yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {isEn
+                      ? "Log daily sales, expenses, and credit balances."
+                      : "প্রতিদিনের বিক্রি, খরচ ও বাকি হিসাব লিখে রাখতে নিচের বাটনে চাপ দিন।"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openModal}
+                    className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{isEn ? "Add Entry" : "হিসাব যোগ করুন"}</span>
+                  </button>
+                </div>
+              ) : (
+                sortedEntries.map((entry) => {
+                  const dailyNet = entry.sales - entry.expenses - entry.due;
+
+                  return (
+                    <article
+                      key={entry.id}
+                      className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900 tabular-nums">
+                            {formatDisplayDate(entry.date, lang)}
+                          </p>
+                          {entry.note && (
+                            <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                              {entry.note}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-start gap-2">
+                          <div className="text-right">
+                            <p className="text-[10px] font-medium text-slate-400">
+                              {isEn ? "Net Cash" : "নিট ক্যাশ"}
+                            </p>
+                            <p
+                              className={`text-sm font-bold tabular-nums ${
+                                dailyNet >= 0
+                                  ? "text-[#059669]"
+                                  : "text-red-600"
+                              }`}
+                            >
+                              {formatCurrency(dailyNet, currency, lang)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void deleteCashbookEntry(entry.id)}
+                            aria-label={
+                              isEn ? "Delete entry" : "হিসাব মুছে ফেলুন"
+                            }
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between border-t border-[#E2E8F0] pt-2.5 text-xs tabular-nums">
+                        <span className="text-slate-600">
+                          {isEn ? "Sales:" : "বিক্রি:"}{" "}
+                          <strong className="font-semibold text-slate-900">
+                            {formatCurrency(entry.sales, currency, lang)}
+                          </strong>
+                        </span>
+                        <span className="text-slate-600">
+                          {isEn ? "Exp:" : "খরচ:"}{" "}
+                          <strong className="font-semibold text-red-600">
+                            {formatCurrency(entry.expenses, currency, lang)}
+                          </strong>
+                        </span>
+                        <span className="text-slate-600">
+                          {isEn ? "Due:" : "বাকি:"}{" "}
+                          <strong className="font-semibold text-amber-600">
+                            {formatCurrency(entry.due, currency, lang)}
+                          </strong>
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          </section>
+
+          <BottomSheetModal
+            open={modalOpen}
+            onClose={() => setModalOpen(false)}
+            title={isEn ? "Log Today's Cashbook" : "আজকের হিসাব লিখুন"}
+          >
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {isEn ? "Date *" : "তারিখ *"}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {isEn ? `Total Sales (${currency}) *` : `মোট বিক্রি (${currency}) *`}
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={sales}
+                  onChange={(e) => setSales(e.target.value)}
+                  placeholder="15000"
+                  className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {isEn ? `Expenses (${currency}) *` : `মোট খরচ (${currency}) *`}
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={expenses}
+                    onChange={(e) => setExpenses(e.target.value)}
+                    placeholder="2000"
+                    className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    {isEn ? `Due (${currency}) *` : `বাকি (${currency}) *`}
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={due}
+                    onChange={(e) => setDue(e.target.value)}
+                    placeholder="500"
+                    className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  {isEn ? "Note (Optional)" : "নোট (ঐচ্ছিক)"}
+                </label>
+                <input
+                  type="text"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={
+                    isEn ? "e.g. Evening cash closing" : "যেমন: সন্ধ্যার ক্যাশ ক্লোজিং"
+                  }
+                  className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
+                >
+                  {submitting
+                    ? isEn
+                      ? "Saving..."
+                      : "সংরক্ষণ হচ্ছে..."
+                    : isEn
+                      ? "Save Cashbook"
+                      : "হিসাব সংরক্ষণ করুন"}
+                </button>
+              </div>
+            </form>
+          </BottomSheetModal>
+        </>
+      )}
     </div>
   );
 }

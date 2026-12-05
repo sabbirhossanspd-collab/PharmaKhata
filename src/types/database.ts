@@ -58,7 +58,9 @@ export type Database = {
           company: string | null;
           created_at: string;
           expiry_date: string;
+          generic_name: string | null;
           id: string;
+          last_sold_at: string;
           name: string;
           purchase_price: number;
           sell_price: number;
@@ -69,7 +71,9 @@ export type Database = {
           company?: string | null;
           created_at?: string;
           expiry_date: string;
+          generic_name?: string | null;
           id?: string;
+          last_sold_at?: string;
           name: string;
           purchase_price?: number;
           sell_price?: number;
@@ -80,7 +84,9 @@ export type Database = {
           company?: string | null;
           created_at?: string;
           expiry_date?: string;
+          generic_name?: string | null;
           id?: string;
+          last_sold_at?: string;
           name?: string;
           purchase_price?: number;
           sell_price?: number;
@@ -90,6 +96,173 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "medicines_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      customer_dues: {
+        Row: {
+          created_at: string;
+          customer_name: string;
+          id: string;
+          note: string | null;
+          phone: string | null;
+          shop_id: string;
+          total_due: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          customer_name: string;
+          id?: string;
+          note?: string | null;
+          phone?: string | null;
+          shop_id: string;
+          total_due?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          customer_name?: string;
+          id?: string;
+          note?: string | null;
+          phone?: string | null;
+          shop_id?: string;
+          total_due?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_dues_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      expiry_returns: {
+        Row: {
+          created_at: string;
+          credit_amount: number;
+          id: string;
+          medicine_name: string;
+          qty: number;
+          returned_date: string;
+          shop_id: string;
+          status: string;
+          supplier_name: string;
+        };
+        Insert: {
+          created_at?: string;
+          credit_amount?: number;
+          id?: string;
+          medicine_name: string;
+          qty?: number;
+          returned_date?: string;
+          shop_id: string;
+          status?: string;
+          supplier_name: string;
+        };
+        Update: {
+          created_at?: string;
+          credit_amount?: number;
+          id?: string;
+          medicine_name?: string;
+          qty?: number;
+          returned_date?: string;
+          shop_id?: string;
+          status?: string;
+          supplier_name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "expiry_returns_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      short_list: {
+        Row: {
+          created_at: string;
+          id: string;
+          medicine_name: string;
+          requested_count: number;
+          shop_id: string;
+          status: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          medicine_name: string;
+          requested_count?: number;
+          shop_id: string;
+          status?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          medicine_name?: string;
+          requested_count?: number;
+          shop_id?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "short_list_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      supplier_bills: {
+        Row: {
+          created_at: string;
+          due_date: string | null;
+          id: string;
+          mr_phone: string | null;
+          note: string | null;
+          paid_amount: number;
+          shop_id: string;
+          supplier_name: string;
+          total_bill: number;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          due_date?: string | null;
+          id?: string;
+          mr_phone?: string | null;
+          note?: string | null;
+          paid_amount?: number;
+          shop_id: string;
+          supplier_name: string;
+          total_bill?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          due_date?: string | null;
+          id?: string;
+          mr_phone?: string | null;
+          note?: string | null;
+          paid_amount?: number;
+          shop_id?: string;
+          supplier_name?: string;
+          total_bill?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "supplier_bills_shop_id_fkey";
             columns: ["shop_id"];
             isOneToOne: false;
             referencedRelation: "shops";

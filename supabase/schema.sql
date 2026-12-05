@@ -31,16 +31,25 @@ create table if not exists public.medicines (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops(id) on delete cascade,
   name text not null,
+  generic_name text,
   company text,
   purchase_price numeric(12, 2) not null default 0 check (purchase_price >= 0),
   sell_price numeric(12, 2) not null default 0 check (sell_price >= 0),
   stock integer not null default 0 check (stock >= 0),
   expiry_date date not null,
+  last_sold_at date not null default current_date,
   created_at timestamptz not null default now()
 );
 
+alter table public.medicines
+  add column if not exists generic_name text,
+  add column if not exists last_sold_at date not null default current_date;
+
 create index if not exists idx_medicines_shop_expiry
   on public.medicines (shop_id, expiry_date);
+
+create index if not exists idx_medicines_shop_last_sold
+  on public.medicines (shop_id, last_sold_at);
 
 -- 4. PATIENTS TABLE
 create table if not exists public.patients (
@@ -121,6 +130,67 @@ create index if not exists idx_payment_requests_shop_created
 
 create index if not exists idx_payment_requests_status_created
   on public.payment_requests (status, created_at desc);
+
+-- 9. EXPIRY RETURNS TABLE (Near-Expiry / Expired Stock Returned to Reps)
+create table if not exists public.expiry_returns (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  medicine_name text not null,
+  supplier_name text not null,
+  qty integer not null default 1 check (qty > 0),
+  credit_amount numeric(12, 2) not null default 0 check (credit_amount >= 0),
+  status text not null default 'pending_credit' check (status in ('pending_credit', 'settled')),
+  returned_date date not null default current_date,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_expiry_returns_shop_date
+  on public.expiry_returns (shop_id, returned_date desc);
+
+-- 10. DAILY SHORT LIST TABLE (Out-of-Stock Demand Log)
+create table if not exists public.short_list (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  medicine_name text not null,
+  requested_count integer not null default 1 check (requested_count > 0),
+  status text not null default 'pending' check (status in ('pending', 'ordered')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_short_list_shop_created
+  on public.short_list (shop_id, created_at desc);
+
+-- 11. CUSTOMER DUES TABLE (Customer Credit / Baki Ledger)
+create table if not exists public.customer_dues (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  customer_name text not null,
+  phone text,
+  total_due numeric(12, 2) not null default 0 check (total_due >= 0),
+  note text,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_customer_dues_shop_updated
+  on public.customer_dues (shop_id, updated_at desc);
+
+-- 12. SUPPLIER BILLS TABLE (Supplier / MR Payment Tracker)
+create table if not exists public.supplier_bills (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  supplier_name text not null,
+  mr_phone text,
+  total_bill numeric(12, 2) not null default 0 check (total_bill >= 0),
+  paid_amount numeric(12, 2) not null default 0 check (paid_amount >= 0),
+  due_date date,
+  note text,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_supplier_bills_shop_created
+  on public.supplier_bills (shop_id, created_at desc);
 
 -- ============================================================================
 -- TRIGGERS
@@ -229,6 +299,10 @@ alter table public.cashbook enable row level security;
 alter table public.reviews enable row level security;
 alter table public.site_visits enable row level security;
 alter table public.payment_requests enable row level security;
+alter table public.expiry_returns enable row level security;
+alter table public.short_list enable row level security;
+alter table public.customer_dues enable row level security;
+alter table public.supplier_bills enable row level security;
 
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.shops to authenticated;
@@ -240,6 +314,10 @@ grant update, delete on public.reviews to authenticated;
 grant insert on public.site_visits to anon, authenticated;
 grant select on public.site_visits to authenticated;
 grant select, insert, update on public.payment_requests to authenticated;
+grant select, insert, update, delete on public.expiry_returns to authenticated;
+grant select, insert, update, delete on public.short_list to authenticated;
+grant select, insert, update, delete on public.customer_dues to authenticated;
+grant select, insert, update, delete on public.supplier_bills to authenticated;
 
 -- PROFILES POLICIES (self-scoped only; never queries other tables -> non-recursive)
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -586,5 +664,209 @@ create policy "payment_requests_update_super_admin"
     or exists (
       select 1 from public.profiles p
       where p.id = (select auth.uid()) and p.role = 'super_admin'
+    )
+  );
+
+-- EXPIRY RETURNS POLICIES (scoped to owner's shop_id)
+drop policy if exists "expiry_returns_select_own" on public.expiry_returns;
+create policy "expiry_returns_select_own"
+  on public.expiry_returns for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "expiry_returns_insert_own" on public.expiry_returns;
+create policy "expiry_returns_insert_own"
+  on public.expiry_returns for insert
+  to authenticated
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "expiry_returns_update_own" on public.expiry_returns;
+create policy "expiry_returns_update_own"
+  on public.expiry_returns for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "expiry_returns_delete_own" on public.expiry_returns;
+create policy "expiry_returns_delete_own"
+  on public.expiry_returns for delete
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+-- SHORT LIST POLICIES (scoped to owner's shop_id)
+drop policy if exists "short_list_select_own" on public.short_list;
+create policy "short_list_select_own"
+  on public.short_list for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "short_list_insert_own" on public.short_list;
+create policy "short_list_insert_own"
+  on public.short_list for insert
+  to authenticated
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "short_list_update_own" on public.short_list;
+create policy "short_list_update_own"
+  on public.short_list for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "short_list_delete_own" on public.short_list;
+create policy "short_list_delete_own"
+  on public.short_list for delete
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+-- CUSTOMER DUES POLICIES (scoped to owner's shop_id)
+drop policy if exists "customer_dues_select_own" on public.customer_dues;
+create policy "customer_dues_select_own"
+  on public.customer_dues for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "customer_dues_insert_own" on public.customer_dues;
+create policy "customer_dues_insert_own"
+  on public.customer_dues for insert
+  to authenticated
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "customer_dues_update_own" on public.customer_dues;
+create policy "customer_dues_update_own"
+  on public.customer_dues for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "customer_dues_delete_own" on public.customer_dues;
+create policy "customer_dues_delete_own"
+  on public.customer_dues for delete
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+-- SUPPLIER BILLS POLICIES (scoped to owner's shop_id)
+drop policy if exists "supplier_bills_select_own" on public.supplier_bills;
+create policy "supplier_bills_select_own"
+  on public.supplier_bills for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "supplier_bills_insert_own" on public.supplier_bills;
+create policy "supplier_bills_insert_own"
+  on public.supplier_bills for insert
+  to authenticated
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "supplier_bills_update_own" on public.supplier_bills;
+create policy "supplier_bills_update_own"
+  on public.supplier_bills for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "supplier_bills_delete_own" on public.supplier_bills;
+create policy "supplier_bills_delete_own"
+  on public.supplier_bills for delete
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
     )
   );

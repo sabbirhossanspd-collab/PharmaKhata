@@ -11,12 +11,17 @@ import {
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import type {
+  AppLanguage,
   CashbookEntry,
   CurrencySymbol,
+  CustomerDue,
+  ExpiryReturn,
   Medicine,
   Patient,
   PharmacyData,
   Shop,
+  ShortListItem,
+  SupplierBill,
   WhatsAppCountryCode,
 } from "@/types/pharmacy";
 import type { Database } from "@/types/database";
@@ -27,6 +32,10 @@ type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
 type MedicineRow = Database["public"]["Tables"]["medicines"]["Row"];
 type PatientRow = Database["public"]["Tables"]["patients"]["Row"];
 type CashbookRow = Database["public"]["Tables"]["cashbook"]["Row"];
+type ExpiryReturnRow = Database["public"]["Tables"]["expiry_returns"]["Row"];
+type ShortListRow = Database["public"]["Tables"]["short_list"]["Row"];
+type CustomerDueRow = Database["public"]["Tables"]["customer_dues"]["Row"];
+type SupplierBillRow = Database["public"]["Tables"]["supplier_bills"]["Row"];
 
 export type AuthStatus = "loading" | "unauthenticated" | "ready" | "error";
 
@@ -34,6 +43,7 @@ interface UpdateShopInput {
   shopName: string;
   currencySymbol: CurrencySymbol;
   countryCode: WhatsAppCountryCode;
+  language?: AppLanguage;
 }
 
 interface PharmacyContextValue {
@@ -47,9 +57,34 @@ interface PharmacyContextValue {
   medicines: Medicine[];
   patients: Patient[];
   cashbook: CashbookEntry[];
+  expiryReturns: ExpiryReturn[];
+  shortList: ShortListItem[];
+  customerDues: CustomerDue[];
+  supplierBills: SupplierBill[];
   adjustMedicineStock: (id: string, delta: number) => Promise<void>;
-  addMedicine: (medicine: Omit<Medicine, "id" | "shopId">) => Promise<boolean>;
+  addMedicine: (
+    medicine: Omit<Medicine, "id" | "shopId" | "lastSoldAt">
+  ) => Promise<boolean>;
   deleteMedicine: (id: string) => Promise<void>;
+  addExpiryReturn: (
+    item: Omit<ExpiryReturn, "id" | "shopId" | "createdAt" | "status">
+  ) => Promise<boolean>;
+  settleExpiryReturn: (id: string) => Promise<void>;
+  deleteExpiryReturn: (id: string) => Promise<void>;
+  addShortListItem: (medicineName: string) => Promise<boolean>;
+  incrementShortListCount: (id: string) => Promise<void>;
+  toggleShortListStatus: (id: string) => Promise<void>;
+  deleteShortListItem: (id: string) => Promise<void>;
+  addCustomerDue: (
+    due: Omit<CustomerDue, "id" | "shopId" | "createdAt" | "updatedAt">
+  ) => Promise<boolean>;
+  recordCustomerPayment: (id: string, paymentAmount: number) => Promise<boolean>;
+  deleteCustomerDue: (id: string) => Promise<void>;
+  addSupplierBill: (
+    bill: Omit<SupplierBill, "id" | "shopId" | "createdAt" | "updatedAt">
+  ) => Promise<boolean>;
+  recordSupplierPayment: (id: string, paymentAmount: number) => Promise<boolean>;
+  deleteSupplierBill: (id: string) => Promise<void>;
   markPatientRefilled: (id: string) => Promise<void>;
   addPatient: (patient: Omit<Patient, "id" | "shopId">) => Promise<boolean>;
   deletePatient: (id: string) => Promise<void>;
@@ -66,6 +101,10 @@ const EMPTY_DATA: PharmacyData = {
   medicines: [],
   patients: [],
   cashbook: [],
+  expiryReturns: [],
+  shortList: [],
+  customerDues: [],
+  supplierBills: [],
 };
 
 const PharmacyContext = createContext<PharmacyContextValue | null>(null);
@@ -102,11 +141,66 @@ function mapMedicineRow(row: MedicineRow): Medicine {
     id: row.id,
     shopId: row.shop_id,
     name: row.name,
+    genericName: row.generic_name ?? undefined,
     company: row.company ?? undefined,
     purchasePrice: Number(row.purchase_price),
     sellPrice: Number(row.sell_price),
     stock: row.stock,
     expiryDate: row.expiry_date,
+    lastSoldAt: row.last_sold_at || row.created_at.slice(0, 10),
+  };
+}
+
+function mapExpiryReturnRow(row: ExpiryReturnRow): ExpiryReturn {
+  return {
+    id: row.id,
+    shopId: row.shop_id,
+    medicineName: row.medicine_name,
+    supplierName: row.supplier_name,
+    qty: row.qty,
+    creditAmount: Number(row.credit_amount),
+    status: row.status === "settled" ? "settled" : "pending_credit",
+    returnedDate: row.returned_date,
+    createdAt: row.created_at,
+  };
+}
+
+function mapShortListRow(row: ShortListRow): ShortListItem {
+  return {
+    id: row.id,
+    shopId: row.shop_id,
+    medicineName: row.medicine_name,
+    requestedCount: row.requested_count,
+    status: row.status === "ordered" ? "ordered" : "pending",
+    createdAt: row.created_at,
+  };
+}
+
+function mapCustomerDueRow(row: CustomerDueRow): CustomerDue {
+  return {
+    id: row.id,
+    shopId: row.shop_id,
+    customerName: row.customer_name,
+    phone: row.phone ?? undefined,
+    totalDue: Number(row.total_due),
+    note: row.note ?? undefined,
+    updatedAt: row.updated_at,
+    createdAt: row.created_at,
+  };
+}
+
+function mapSupplierBillRow(row: SupplierBillRow): SupplierBill {
+  return {
+    id: row.id,
+    shopId: row.shop_id,
+    supplierName: row.supplier_name,
+    mrPhone: row.mr_phone ?? undefined,
+    totalBill: Number(row.total_bill),
+    paidAmount: Number(row.paid_amount),
+    dueDate: row.due_date ?? undefined,
+    note: row.note ?? undefined,
+    updatedAt: row.updated_at,
+    createdAt: row.created_at,
   };
 }
 
@@ -215,7 +309,15 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const [medsRes, patientsRes, cashRes] = await Promise.all([
+      const [
+        medsRes,
+        patientsRes,
+        cashRes,
+        returnsRes,
+        shortListRes,
+        duesRes,
+        billsRes,
+      ] = await Promise.all([
         supabase
           .from("medicines")
           .select("*")
@@ -231,16 +333,44 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
           .select("*")
           .eq("shop_id", mappedShop.id)
           .order("entry_date", { ascending: false }),
+        supabase
+          .from("expiry_returns")
+          .select("*")
+          .eq("shop_id", mappedShop.id)
+          .order("returned_date", { ascending: false }),
+        supabase
+          .from("short_list")
+          .select("*")
+          .eq("shop_id", mappedShop.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("customer_dues")
+          .select("*")
+          .eq("shop_id", mappedShop.id)
+          .order("updated_at", { ascending: false }),
+        supabase
+          .from("supplier_bills")
+          .select("*")
+          .eq("shop_id", mappedShop.id)
+          .order("created_at", { ascending: false }),
       ]);
 
       if (medsRes.error) throw medsRes.error;
       if (patientsRes.error) throw patientsRes.error;
       if (cashRes.error) throw cashRes.error;
+      if (returnsRes.error) throw returnsRes.error;
+      if (shortListRes.error) throw shortListRes.error;
+      if (duesRes.error) throw duesRes.error;
+      if (billsRes.error) throw billsRes.error;
 
       setData({
         medicines: (medsRes.data ?? []).map(mapMedicineRow),
         patients: (patientsRes.data ?? []).map(mapPatientRow),
         cashbook: (cashRes.data ?? []).map(mapCashbookRow),
+        expiryReturns: (returnsRes.data ?? []).map(mapExpiryReturnRow),
+        shortList: (shortListRes.data ?? []).map(mapShortListRow),
+        customerDues: (duesRes.data ?? []).map(mapCustomerDueRow),
+        supplierBills: (billsRes.data ?? []).map(mapSupplierBillRow),
       });
       setAuthStatus("ready");
     } catch (err) {
@@ -326,20 +456,32 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
 
       setMutationError(null);
       const previousStock = target.stock;
+      const previousLastSoldAt = target.lastSoldAt;
       const nextStock = Math.max(0, previousStock + delta);
+      const isSale = delta < 0 && nextStock < previousStock;
+      const nextLastSoldAt = isSale
+        ? toLocalISODate(new Date())
+        : previousLastSoldAt;
 
       setData((prev) => ({
         ...prev,
         medicines: prev.medicines.map((m) =>
-          m.id === id ? { ...m, stock: nextStock } : m
+          m.id === id
+            ? { ...m, stock: nextStock, lastSoldAt: nextLastSoldAt }
+            : m
         ),
       }));
 
       try {
         const supabase = getSupabaseBrowserClient();
+        const updatePayload: Database["public"]["Tables"]["medicines"]["Update"] =
+          isSale
+            ? { stock: nextStock, last_sold_at: nextLastSoldAt }
+            : { stock: nextStock };
+
         const { error } = await supabase
           .from("medicines")
-          .update({ stock: nextStock })
+          .update(updatePayload)
           .eq("id", id)
           .eq("shop_id", shop.id);
 
@@ -348,7 +490,13 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
         setData((prev) => ({
           ...prev,
           medicines: prev.medicines.map((m) =>
-            m.id === id ? { ...m, stock: previousStock } : m
+            m.id === id
+              ? {
+                  ...m,
+                  stock: previousStock,
+                  lastSoldAt: previousLastSoldAt,
+                }
+              : m
           ),
         }));
         setMutationError(
@@ -360,9 +508,12 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
   );
 
   const addMedicine = useCallback(
-    async (medicine: Omit<Medicine, "id" | "shopId">): Promise<boolean> => {
+    async (
+      medicine: Omit<Medicine, "id" | "shopId" | "lastSoldAt">
+    ): Promise<boolean> => {
       if (!shop) return false;
       setMutationError(null);
+      const today = toLocalISODate(new Date());
 
       try {
         const supabase = getSupabaseBrowserClient();
@@ -371,11 +522,13 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
           .insert({
             shop_id: shop.id,
             name: medicine.name,
+            generic_name: medicine.genericName || null,
             company: medicine.company || null,
             purchase_price: medicine.purchasePrice,
             sell_price: medicine.sellPrice,
             stock: medicine.stock,
             expiry_date: medicine.expiryDate,
+            last_sold_at: today,
           })
           .select("*")
           .single();
@@ -422,6 +575,490 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       }
     },
     [shop, data.medicines]
+  );
+
+  const addExpiryReturn = useCallback(
+    async (
+      item: Omit<ExpiryReturn, "id" | "shopId" | "createdAt" | "status">
+    ): Promise<boolean> => {
+      if (!shop) return false;
+      setMutationError(null);
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: inserted, error } = await supabase
+          .from("expiry_returns")
+          .insert({
+            shop_id: shop.id,
+            medicine_name: item.medicineName,
+            supplier_name: item.supplierName,
+            qty: item.qty,
+            credit_amount: item.creditAmount,
+            returned_date: item.returnedDate,
+            status: "pending_credit",
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setData((prev) => ({
+          ...prev,
+          expiryReturns: [mapExpiryReturnRow(inserted), ...prev.expiryReturns],
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "রিটার্ন এন্ট্রি সংরক্ষণ করা যায়নি।")
+        );
+        return false;
+      }
+    },
+    [shop]
+  );
+
+  const settleExpiryReturn = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      const target = data.expiryReturns.find((r) => r.id === id);
+      if (!target || target.status === "settled") return;
+
+      setMutationError(null);
+      setData((prev) => ({
+        ...prev,
+        expiryReturns: prev.expiryReturns.map((r) =>
+          r.id === id ? { ...r, status: "settled" } : r
+        ),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("expiry_returns")
+          .update({ status: "settled" })
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({
+          ...prev,
+          expiryReturns: prev.expiryReturns.map((r) =>
+            r.id === id ? { ...r, status: "pending_credit" } : r
+          ),
+        }));
+        setMutationError(
+          formatSupabaseError(err, "রিটার্ন স্ট্যাটাস আপডেট করা যায়নি।")
+        );
+      }
+    },
+    [shop, data.expiryReturns]
+  );
+
+  const deleteExpiryReturn = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      setMutationError(null);
+      const snapshot = data.expiryReturns;
+
+      setData((prev) => ({
+        ...prev,
+        expiryReturns: prev.expiryReturns.filter((r) => r.id !== id),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("expiry_returns")
+          .delete()
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({ ...prev, expiryReturns: snapshot }));
+        setMutationError(
+          formatSupabaseError(err, "রিটার্ন এন্ট্রি মুছে ফেলা যায়নি।")
+        );
+      }
+    },
+    [shop, data.expiryReturns]
+  );
+
+  const addShortListItem = useCallback(
+    async (medicineName: string): Promise<boolean> => {
+      if (!shop) return false;
+      const cleanName = medicineName.trim();
+      if (!cleanName) return false;
+      setMutationError(null);
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: inserted, error } = await supabase
+          .from("short_list")
+          .insert({
+            shop_id: shop.id,
+            medicine_name: cleanName,
+            requested_count: 1,
+            status: "pending",
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setData((prev) => ({
+          ...prev,
+          shortList: [mapShortListRow(inserted), ...prev.shortList],
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "শর্ট লিস্টে যোগ করা যায়নি।")
+        );
+        return false;
+      }
+    },
+    [shop]
+  );
+
+  const incrementShortListCount = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      const target = data.shortList.find((item) => item.id === id);
+      if (!target) return;
+
+      const prevCount = target.requestedCount;
+      const nextCount = prevCount + 1;
+      setMutationError(null);
+
+      setData((prev) => ({
+        ...prev,
+        shortList: prev.shortList.map((item) =>
+          item.id === id ? { ...item, requestedCount: nextCount } : item
+        ),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("short_list")
+          .update({ requested_count: nextCount })
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({
+          ...prev,
+          shortList: prev.shortList.map((item) =>
+            item.id === id ? { ...item, requestedCount: prevCount } : item
+          ),
+        }));
+        setMutationError(
+          formatSupabaseError(err, "সংখ্যা বাড়ানো যায়নি।")
+        );
+      }
+    },
+    [shop, data.shortList]
+  );
+
+  const toggleShortListStatus = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      const target = data.shortList.find((item) => item.id === id);
+      if (!target) return;
+
+      const prevStatus = target.status;
+      const nextStatus = prevStatus === "ordered" ? "pending" : "ordered";
+      setMutationError(null);
+
+      setData((prev) => ({
+        ...prev,
+        shortList: prev.shortList.map((item) =>
+          item.id === id ? { ...item, status: nextStatus } : item
+        ),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("short_list")
+          .update({ status: nextStatus })
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({
+          ...prev,
+          shortList: prev.shortList.map((item) =>
+            item.id === id ? { ...item, status: prevStatus } : item
+          ),
+        }));
+        setMutationError(
+          formatSupabaseError(err, "স্ট্যাটাস পরিবর্তন করা যায়নি।")
+        );
+      }
+    },
+    [shop, data.shortList]
+  );
+
+  const deleteShortListItem = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      setMutationError(null);
+      const snapshot = data.shortList;
+
+      setData((prev) => ({
+        ...prev,
+        shortList: prev.shortList.filter((item) => item.id !== id),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("short_list")
+          .delete()
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({ ...prev, shortList: snapshot }));
+        setMutationError(
+          formatSupabaseError(err, "আইটেম মুছে ফেলা যায়নি।")
+        );
+      }
+    },
+    [shop, data.shortList]
+  );
+
+  const addCustomerDue = useCallback(
+    async (
+      due: Omit<CustomerDue, "id" | "shopId" | "createdAt" | "updatedAt">
+    ): Promise<boolean> => {
+      if (!shop) return false;
+      setMutationError(null);
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: inserted, error } = await supabase
+          .from("customer_dues")
+          .insert({
+            shop_id: shop.id,
+            customer_name: due.customerName,
+            phone: due.phone || null,
+            total_due: Math.max(0, due.totalDue),
+            note: due.note || null,
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setData((prev) => ({
+          ...prev,
+          customerDues: [mapCustomerDueRow(inserted), ...prev.customerDues],
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "বাকি এন্ট্রি সংরক্ষণ করা যায়নি।")
+        );
+        return false;
+      }
+    },
+    [shop]
+  );
+
+  const recordCustomerPayment = useCallback(
+    async (id: string, paymentAmount: number): Promise<boolean> => {
+      if (!shop) return false;
+      const target = data.customerDues.find((d) => d.id === id);
+      if (!target) return false;
+
+      const prevDue = target.totalDue;
+      const nextDue = Math.max(0, prevDue - Math.max(0, paymentAmount));
+      const nowISO = new Date().toISOString();
+      setMutationError(null);
+
+      setData((prev) => ({
+        ...prev,
+        customerDues: prev.customerDues.map((d) =>
+          d.id === id ? { ...d, totalDue: nextDue, updatedAt: nowISO } : d
+        ),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("customer_dues")
+          .update({ total_due: nextDue, updated_at: nowISO })
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+        return true;
+      } catch (err) {
+        setData((prev) => ({
+          ...prev,
+          customerDues: prev.customerDues.map((d) =>
+            d.id === id ? { ...d, totalDue: prevDue } : d
+          ),
+        }));
+        setMutationError(
+          formatSupabaseError(err, "পেমেন্ট আপডেট করা যায়নি।")
+        );
+        return false;
+      }
+    },
+    [shop, data.customerDues]
+  );
+
+  const deleteCustomerDue = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      setMutationError(null);
+      const snapshot = data.customerDues;
+
+      setData((prev) => ({
+        ...prev,
+        customerDues: prev.customerDues.filter((d) => d.id !== id),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("customer_dues")
+          .delete()
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({ ...prev, customerDues: snapshot }));
+        setMutationError(
+          formatSupabaseError(err, "বাকি এন্ট্রি মুছে ফেলা যায়নি।")
+        );
+      }
+    },
+    [shop, data.customerDues]
+  );
+
+  const addSupplierBill = useCallback(
+    async (
+      bill: Omit<SupplierBill, "id" | "shopId" | "createdAt" | "updatedAt">
+    ): Promise<boolean> => {
+      if (!shop) return false;
+      setMutationError(null);
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const totalBill = Math.max(0, bill.totalBill);
+        const paidAmount = Math.min(totalBill, Math.max(0, bill.paidAmount));
+        const { data: inserted, error } = await supabase
+          .from("supplier_bills")
+          .insert({
+            shop_id: shop.id,
+            supplier_name: bill.supplierName,
+            mr_phone: bill.mrPhone || null,
+            total_bill: totalBill,
+            paid_amount: paidAmount,
+            due_date: bill.dueDate || null,
+            note: bill.note || null,
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setData((prev) => ({
+          ...prev,
+          supplierBills: [mapSupplierBillRow(inserted), ...prev.supplierBills],
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "সাপ্লায়ার বিল সংরক্ষণ করা যায়নি।")
+        );
+        return false;
+      }
+    },
+    [shop]
+  );
+
+  const recordSupplierPayment = useCallback(
+    async (id: string, paymentAmount: number): Promise<boolean> => {
+      if (!shop) return false;
+      const target = data.supplierBills.find((b) => b.id === id);
+      if (!target) return false;
+
+      const prevPaid = target.paidAmount;
+      const nextPaid = Math.min(
+        target.totalBill,
+        prevPaid + Math.max(0, paymentAmount)
+      );
+      const nowISO = new Date().toISOString();
+      setMutationError(null);
+
+      setData((prev) => ({
+        ...prev,
+        supplierBills: prev.supplierBills.map((b) =>
+          b.id === id ? { ...b, paidAmount: nextPaid, updatedAt: nowISO } : b
+        ),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("supplier_bills")
+          .update({ paid_amount: nextPaid, updated_at: nowISO })
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+        return true;
+      } catch (err) {
+        setData((prev) => ({
+          ...prev,
+          supplierBills: prev.supplierBills.map((b) =>
+            b.id === id ? { ...b, paidAmount: prevPaid } : b
+          ),
+        }));
+        setMutationError(
+          formatSupabaseError(err, "সাপ্লায়ার পেমেন্ট আপডেট করা যায়নি।")
+        );
+        return false;
+      }
+    },
+    [shop, data.supplierBills]
+  );
+
+  const deleteSupplierBill = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      setMutationError(null);
+      const snapshot = data.supplierBills;
+
+      setData((prev) => ({
+        ...prev,
+        supplierBills: prev.supplierBills.filter((b) => b.id !== id),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("supplier_bills")
+          .delete()
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({ ...prev, supplierBills: snapshot }));
+        setMutationError(
+          formatSupabaseError(err, "সাপ্লায়ার বিল মুছে ফেলা যায়নি।")
+        );
+      }
+    },
+    [shop, data.supplierBills]
   );
 
   const markPatientRefilled = useCallback(
@@ -607,6 +1244,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
             currency_symbol: input.currencySymbol,
             country_code: input.countryCode,
             country: input.countryCode === "91" ? "IN" : "BD",
+            language: input.language ?? shop.language,
           })
           .eq("id", shop.id)
           .eq("owner_id", shop.ownerId)
@@ -647,9 +1285,26 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       medicines: data.medicines,
       patients: data.patients,
       cashbook: data.cashbook,
+      expiryReturns: data.expiryReturns,
+      shortList: data.shortList,
+      customerDues: data.customerDues,
+      supplierBills: data.supplierBills,
       adjustMedicineStock,
       addMedicine,
       deleteMedicine,
+      addExpiryReturn,
+      settleExpiryReturn,
+      deleteExpiryReturn,
+      addShortListItem,
+      incrementShortListCount,
+      toggleShortListStatus,
+      deleteShortListItem,
+      addCustomerDue,
+      recordCustomerPayment,
+      deleteCustomerDue,
+      addSupplierBill,
+      recordSupplierPayment,
+      deleteSupplierBill,
       markPatientRefilled,
       addPatient,
       deletePatient,
@@ -670,6 +1325,19 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       adjustMedicineStock,
       addMedicine,
       deleteMedicine,
+      addExpiryReturn,
+      settleExpiryReturn,
+      deleteExpiryReturn,
+      addShortListItem,
+      incrementShortListCount,
+      toggleShortListStatus,
+      deleteShortListItem,
+      addCustomerDue,
+      recordCustomerPayment,
+      deleteCustomerDue,
+      addSupplierBill,
+      recordSupplierPayment,
+      deleteSupplierBill,
       markPatientRefilled,
       addPatient,
       deletePatient,

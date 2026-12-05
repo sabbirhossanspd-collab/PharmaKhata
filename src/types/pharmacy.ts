@@ -26,11 +26,62 @@ export interface Medicine {
   id: string;
   shopId: string;
   name: string;
+  genericName?: string;
   company?: string;
   purchasePrice: number;
   sellPrice: number;
   stock: number;
   expiryDate: string; // YYYY-MM-DD
+  lastSoldAt: string; // YYYY-MM-DD
+}
+
+export type ExpiryReturnStatus = "pending_credit" | "settled";
+
+export interface ExpiryReturn {
+  id: string;
+  shopId: string;
+  medicineName: string;
+  supplierName: string;
+  qty: number;
+  creditAmount: number;
+  status: ExpiryReturnStatus;
+  returnedDate: string;
+  createdAt: string;
+}
+
+export type ShortListStatus = "pending" | "ordered";
+
+export interface ShortListItem {
+  id: string;
+  shopId: string;
+  medicineName: string;
+  requestedCount: number;
+  status: ShortListStatus;
+  createdAt: string;
+}
+
+export interface CustomerDue {
+  id: string;
+  shopId: string;
+  customerName: string;
+  phone?: string;
+  totalDue: number;
+  note?: string;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface SupplierBill {
+  id: string;
+  shopId: string;
+  supplierName: string;
+  mrPhone?: string;
+  totalBill: number;
+  paidAmount: number;
+  dueDate?: string;
+  note?: string;
+  updatedAt: string;
+  createdAt: string;
 }
 
 export interface Patient {
@@ -57,6 +108,10 @@ export interface PharmacyData {
   medicines: Medicine[];
   patients: Patient[];
   cashbook: CashbookEntry[];
+  expiryReturns: ExpiryReturn[];
+  shortList: ShortListItem[];
+  customerDues: CustomerDue[];
+  supplierBills: SupplierBill[];
 }
 
 export type PaymentPlanName = "monthly" | "yearly";

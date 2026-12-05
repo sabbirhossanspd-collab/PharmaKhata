@@ -1,0 +1,460 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import { Banknote, Building2, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { usePharmacy } from "@/context/PharmacyContext";
+import { addDaysISO, formatDisplayDate } from "@/lib/dates";
+import { formatCurrency, formatNumberLocale } from "@/lib/format";
+import type { SupplierBill } from "@/types/pharmacy";
+import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
+
+/**
+ * Supplier / MR Payment Tracker with pending payables summary and partial payment modal.
+ */
+export function SupplierBillsTab() {
+  const {
+    todayISO,
+    shop,
+    supplierBills,
+    addSupplierBill,
+    recordSupplierPayment,
+    deleteSupplierBill,
+  } = usePharmacy();
+
+  const lang = shop?.language ?? "bn";
+  const isEn = lang === "en";
+  const currency = shop?.currencySymbol ?? "৳";
+
+  const [addOpen, setAddOpen] = useState(false);
+  const [payTarget, setPayTarget] = useState<SupplierBill | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [supplierName, setSupplierName] = useState("");
+  const [mrPhone, setMrPhone] = useState("");
+  const [totalBill, setTotalBill] = useState("");
+  const [paidAmount, setPaidAmount] = useState("0");
+  const [dueDate, setDueDate] = useState("");
+  const [note, setNote] = useState("");
+
+  const [paymentAmount, setPaymentAmount] = useState("");
+
+  const { pendingPayables, unpaidCount } = useMemo(() => {
+    return supplierBills.reduce(
+      (acc, b) => {
+        const remaining = Math.max(0, b.totalBill - b.paidAmount);
+        if (remaining > 0) {
+          acc.pendingPayables += remaining;
+          acc.unpaidCount += 1;
+        }
+        return acc;
+      },
+      { pendingPayables: 0, unpaidCount: 0 }
+    );
+  }, [supplierBills]);
+
+  const openAddModal = () => {
+    setDueDate(addDaysISO(todayISO || "2026-12-05", 7));
+    setAddOpen(true);
+  };
+
+  const handleAddSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supplierName.trim()) return;
+
+    setSubmitting(true);
+    const ok = await addSupplierBill({
+      supplierName: supplierName.trim(),
+      mrPhone: mrPhone.trim() || undefined,
+      totalBill: Math.max(0, Number(totalBill) || 0),
+      paidAmount: Math.max(0, Number(paidAmount) || 0),
+      dueDate: dueDate || undefined,
+      note: note.trim() || undefined,
+    });
+    setSubmitting(false);
+
+    if (ok) {
+      setSupplierName("");
+      setMrPhone("");
+      setTotalBill("");
+      setPaidAmount("0");
+      setNote("");
+      setAddOpen(false);
+    }
+  };
+
+  const handlePaySubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!payTarget) return;
+    const amt = Math.max(0, Number(paymentAmount) || 0);
+    if (amt <= 0) return;
+
+    setSubmitting(true);
+    const ok = await recordSupplierPayment(payTarget.id, amt);
+    setSubmitting(false);
+    if (ok) {
+      setPaymentAmount("");
+      setPayTarget(null);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-semibold tracking-tight text-slate-900">
+            {isEn ? "Supplier / MR Bills" : "সাপ্লায়ার ও এমআর বিল"}
+          </h3>
+          <p className="text-xs text-slate-500 tabular-nums">
+            {isEn
+              ? `${formatNumberLocale(unpaidCount, lang)} pending invoices`
+              : `${formatNumberLocale(unpaidCount, lang)}টি বিল পরিশোধ বাকি`}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
+        >
+          <Plus className="h-4 w-4" strokeWidth={2.2} />
+          <span>{isEn ? "Add Bill" : "বিল যোগ"}</span>
+        </button>
+      </div>
+
+      {/* Pending Payables Banner */}
+      <div className="flex items-center justify-between rounded-2xl border border-red-200 bg-red-50/70 p-4">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-100 text-red-700">
+            <Building2 className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-xs font-medium text-red-700">
+              {isEn ? "Total Pending Payables" : "সাপ্লায়ার মোট বাকি"}
+            </p>
+            <p className="mt-0.5 text-xl font-bold tracking-tight text-red-900 tabular-nums">
+              {formatCurrency(pendingPayables, currency, lang)}
+            </p>
+          </div>
+        </div>
+        <span className="rounded-full border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 tabular-nums">
+          {formatNumberLocale(supplierBills.length, lang)}{" "}
+          {isEn ? "bills" : "টি বিল"}
+        </span>
+      </div>
+
+      {supplierBills.length === 0 ? (
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+          <p className="text-sm font-medium text-slate-700">
+            {isEn ? "No data added yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {isEn
+              ? "Track distributor invoices, partial payments, and due dates here."
+              : "কোম্পানি বা ডিস্ট্রিবিউটরের চালান ও আংশিক পেমেন্ট এখানে ট্র্যাক করুন।"}
+          </p>
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{isEn ? "Add Supplier Bill" : "সাপ্লায়ার বিল যোগ করুন"}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {supplierBills.map((bill) => {
+            const remaining = Math.max(0, bill.totalBill - bill.paidAmount);
+            const isSettled = remaining <= 0;
+
+            return (
+              <article
+                key={bill.id}
+                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h4 className="truncate text-sm font-semibold text-slate-900">
+                        {bill.supplierName}
+                      </h4>
+                      <span
+                        className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          isSettled
+                            ? "border-emerald-200 bg-emerald-50 text-[#059669]"
+                            : "border-red-200 bg-red-50 text-red-700"
+                        }`}
+                      >
+                        {isSettled && <CheckCircle2 className="h-3 w-3" />}
+                        {isSettled
+                          ? isEn
+                            ? "Paid"
+                            : "পরিশোধিত"
+                          : isEn
+                            ? "Due"
+                            : "বাকি"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                      {bill.mrPhone ? `MR: ${bill.mrPhone}` : isEn ? "No MR phone" : "ফোন নেই"}
+                      {bill.dueDate
+                        ? ` • ${isEn ? "Due:" : "পরিশোধ:"} ${formatDisplayDate(bill.dueDate, lang)}`
+                        : ""}
+                    </p>
+                    {bill.note && (
+                      <p className="mt-1 text-xs text-slate-600">{bill.note}</p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void deleteSupplierBill(bill.id)}
+                    aria-label={isEn ? "Delete bill" : "বিল মুছুন"}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#F8FAFC] p-2.5 text-center text-xs tabular-nums">
+                  <div>
+                    <span className="block text-[10px] text-slate-500">
+                      {isEn ? "Total Bill" : "মোট বিল"}
+                    </span>
+                    <strong className="font-semibold text-slate-900">
+                      {formatCurrency(bill.totalBill, currency, lang)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-500">
+                      {isEn ? "Paid" : "পরিশোধ"}
+                    </span>
+                    <strong className="font-semibold text-[#059669]">
+                      {formatCurrency(bill.paidAmount, currency, lang)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-500">
+                      {isEn ? "Remaining" : "বাকি"}
+                    </span>
+                    <strong
+                      className={`font-semibold ${
+                        isSettled ? "text-[#059669]" : "text-red-600"
+                      }`}
+                    >
+                      {formatCurrency(remaining, currency, lang)}
+                    </strong>
+                  </div>
+                </div>
+
+                {!isSettled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPayTarget(bill);
+                      setPaymentAmount("");
+                    }}
+                    className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-[#059669] transition hover:bg-[#059669] hover:text-white active:scale-[0.98]"
+                  >
+                    <Banknote className="h-3.5 w-3.5" />
+                    <span>
+                      {isEn ? "Log Payment" : "পেমেন্ট পরিশোধ করুন"}
+                    </span>
+                  </button>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Supplier Bill Modal */}
+      <BottomSheetModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title={isEn ? "Add Supplier / MR Bill" : "নতুন সাপ্লায়ার বিল"}
+      >
+        <form onSubmit={handleAddSubmit} className="space-y-3.5">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              {isEn ? "Supplier / Company Name *" : "সাপ্লায়ার / কোম্পানির নাম *"}
+            </label>
+            <input
+              type="text"
+              required
+              value={supplierName}
+              onChange={(e) => setSupplierName(e.target.value)}
+              placeholder={
+                isEn ? "e.g. Incepta Distributor" : "যেমন: Incepta / পরিবেশক"
+              }
+              className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                {isEn ? "MR Phone (Optional)" : "এমআর ফোন (ঐচ্ছিক)"}
+              </label>
+              <input
+                type="tel"
+                value={mrPhone}
+                onChange={(e) => setMrPhone(e.target.value)}
+                placeholder="017XXXXXXXX"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                {isEn ? "Due Date (Optional)" : "পরিশোধের তারিখ (ঐচ্ছিক)"}
+              </label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                {isEn ? `Total Bill (${currency}) *` : `মোট বিল (${currency}) *`}
+              </label>
+              <input
+                type="number"
+                required
+                min="1"
+                step="0.5"
+                value={totalBill}
+                onChange={(e) => setTotalBill(e.target.value)}
+                placeholder="5000"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700">
+                {isEn
+                  ? `Already Paid (${currency})`
+                  : `অগ্রিম / জমা (${currency})`}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+                placeholder="0"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              {isEn ? "Note / Invoice No (Optional)" : "নোট / চালান নং (ঐচ্ছিক)"}
+            </label>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={isEn ? "e.g. INV-402" : "যেমন: চালান নং ৪০২"}
+              className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
+          >
+            {submitting
+              ? isEn
+                ? "Saving..."
+                : "সংরক্ষণ হচ্ছে..."
+              : isEn
+                ? "Save Bill"
+                : "বিল সংরক্ষণ করুন"}
+          </button>
+        </form>
+      </BottomSheetModal>
+
+      {/* Log Partial / Full Supplier Payment Modal */}
+      <BottomSheetModal
+        open={Boolean(payTarget)}
+        onClose={() => setPayTarget(null)}
+        title={isEn ? "Pay Supplier Bill" : "সাপ্লায়ার পেমেন্ট পরিশোধ"}
+      >
+        {payTarget && (
+          <form onSubmit={handlePaySubmit} className="space-y-4">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
+              <p className="font-semibold text-slate-900">
+                {payTarget.supplierName}
+              </p>
+              <p className="mt-1 text-slate-600 tabular-nums">
+                {isEn ? "Remaining:" : "বাকি আছে:"}{" "}
+                <strong className="text-red-600">
+                  {formatCurrency(
+                    Math.max(0, payTarget.totalBill - payTarget.paidAmount),
+                    currency,
+                    lang
+                  )}
+                </strong>
+              </p>
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-medium text-slate-700">
+                  {isEn
+                    ? `Payment Amount (${currency}) *`
+                    : `পরিশোধের পরিমাণ (${currency}) *`}
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPaymentAmount(
+                      String(
+                        Math.max(0, payTarget.totalBill - payTarget.paidAmount)
+                      )
+                    )
+                  }
+                  className="text-[11px] font-semibold text-[#059669] hover:underline"
+                >
+                  {isEn ? "Pay Full" : "পুরোটা পরিশোধ"}
+                </button>
+              </div>
+              <input
+                type="number"
+                required
+                min="1"
+                max={Math.max(0, payTarget.totalBill - payTarget.paidAmount)}
+                step="0.5"
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
+            >
+              {submitting
+                ? isEn
+                  ? "Saving..."
+                  : "সংরক্ষণ হচ্ছে..."
+                : isEn
+                  ? "Confirm Payment"
+                  : "পেমেন্ট নিশ্চিত করুন"}
+            </button>
+          </form>
+        )}
+      </BottomSheetModal>
+    </div>
+  );
+}

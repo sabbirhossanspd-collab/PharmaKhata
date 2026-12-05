@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Bell, Settings } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
-import { formatNumberBN } from "@/lib/format";
+import { formatNumberLocale } from "@/lib/format";
 import {
   getMedicineExpiryStatus,
   getPatientRefillStatus,
@@ -18,15 +18,18 @@ export function Header() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { isHydrated, todayISO, shop, medicines, patients } = usePharmacy();
 
+  const lang = shop?.language ?? "bn";
+  const isEn = lang === "en";
+
   const expiringCount = isHydrated
     ? medicines.filter(
-        (m) => getMedicineExpiryStatus(m, todayISO).daysLeft <= 30
+        (m) => getMedicineExpiryStatus(m, todayISO, lang).daysLeft <= 30
       ).length
     : 0;
 
   const dueRefillsCount = isHydrated
     ? patients.filter(
-        (p) => getPatientRefillStatus(p, todayISO).isDueSoon
+        (p) => getPatientRefillStatus(p, todayISO, lang).isDueSoon
       ).length
     : 0;
 
@@ -38,17 +41,17 @@ export function Header() {
         <div className="relative flex h-14 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="truncate text-[17px] font-semibold tracking-tight text-slate-900">
-              {shop?.shopName || "আমার ফার্মেসি"}
+              {shop?.shopName || (isEn ? "My Pharmacy" : "আমার ফার্মেসি")}
             </h1>
             <span
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-[#059669]"
-              aria-label="অবস্থা: অনলাইন"
+              aria-label={isEn ? "Status: Online" : "অবস্থা: অনলাইন"}
             >
               <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#059669] opacity-60" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#059669]" />
               </span>
-              <span>অনলাইন</span>
+              <span>{isEn ? "Online" : "অনলাইন"}</span>
             </span>
           </div>
 
@@ -88,30 +91,40 @@ export function Header() {
               className="animate-tab-enter absolute right-0 top-12 w-72 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-lg shadow-slate-900/5"
             >
               <p className="text-xs font-semibold text-slate-900">
-                আজকের সতর্কতা
+                {isEn ? "Today's Alerts" : "আজকের সতর্কতা"}
               </p>
               {hasAlerts ? (
                 <ul className="mt-2 space-y-1.5 text-xs text-slate-600">
                   {expiringCount > 0 && (
                     <li className="flex items-center justify-between rounded-lg bg-amber-50/70 px-2.5 py-1.5 text-amber-800">
-                      <span>৩০ দিনে মেয়াদ শেষ হচ্ছে</span>
+                      <span>
+                        {isEn
+                          ? "Expiring within 30d"
+                          : "৩০ দিনে মেয়াদ শেষ হচ্ছে"}
+                      </span>
                       <strong className="font-semibold tabular-nums">
-                        {formatNumberBN(expiringCount)}টি
+                        {formatNumberLocale(expiringCount, lang)}
+                        {isEn ? "" : "টি"}
                       </strong>
                     </li>
                   )}
                   {dueRefillsCount > 0 && (
                     <li className="flex items-center justify-between rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[#059669]">
-                      <span>রিফিল ফলো-আপ বাকি</span>
+                      <span>
+                        {isEn ? "Refill follow-ups due" : "রিফিল ফলো-আপ বাকি"}
+                      </span>
                       <strong className="font-semibold tabular-nums">
-                        {formatNumberBN(dueRefillsCount)}জন
+                        {formatNumberLocale(dueRefillsCount, lang)}
+                        {isEn ? "" : "জন"}
                       </strong>
                     </li>
                   )}
                 </ul>
               ) : (
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                  বর্তমানে কোনো জরুরি সতর্কতা নেই।
+                  {isEn
+                    ? "No urgent alerts right now."
+                    : "বর্তমানে কোনো জরুরি সতর্কতা নেই।"}
                 </p>
               )}
             </div>

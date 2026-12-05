@@ -1,3 +1,5 @@
+import type { AppLanguage } from "@/types/pharmacy";
+
 /**
  * Local timezone YYYY-MM-DD date utilities to prevent UTC day-shift bugs.
  */
@@ -27,10 +29,13 @@ export function diffDaysISO(targetISO: string, fromISO: string): number {
   return Math.round((target.getTime() - from.getTime()) / msPerDay);
 }
 
-export function formatBanglaDate(isoDate: string): string {
+export function formatDisplayDate(
+  isoDate: string,
+  lang: AppLanguage = "bn"
+): string {
   try {
     const date = parseLocalISODate(isoDate);
-    return new Intl.DateTimeFormat("bn-BD", {
+    return new Intl.DateTimeFormat(lang === "en" ? "en-US" : "bn-BD", {
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -38,6 +43,10 @@ export function formatBanglaDate(isoDate: string): string {
   } catch {
     return isoDate;
   }
+}
+
+export function formatBanglaDate(isoDate: string): string {
+  return formatDisplayDate(isoDate, "bn");
 }
 
 export function getMonthKey(isoDate: string): string {
