@@ -21,6 +21,9 @@ export function LandingNavbar() {
           <a href="#pricing" className="transition hover:text-slate-900">
             প্যাকেজ
           </a>
+          <a href="#reviews" className="transition hover:text-slate-900">
+            মতামত
+          </a>
           <Link href="/app" className="transition hover:text-[#059669]">
             লাইভ ডেমো
           </Link>

@@ -138,6 +138,36 @@ export type Database = {
           },
         ];
       };
+      reviews: {
+        Row: {
+          comment: string;
+          created_at: string;
+          id: string;
+          is_approved: boolean;
+          pharmacy_name: string;
+          rating: number;
+          reviewer_name: string;
+        };
+        Insert: {
+          comment: string;
+          created_at?: string;
+          id?: string;
+          is_approved?: boolean;
+          pharmacy_name: string;
+          rating?: number;
+          reviewer_name: string;
+        };
+        Update: {
+          comment?: string;
+          created_at?: string;
+          id?: string;
+          is_approved?: boolean;
+          pharmacy_name?: string;
+          rating?: number;
+          reviewer_name?: string;
+        };
+        Relationships: [];
+      };
       shops: {
         Row: {
           created_at: string;

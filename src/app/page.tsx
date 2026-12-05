@@ -2,7 +2,7 @@ import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { PricingSection } from "@/components/landing/PricingSection";
-import { LandingFooter } from "@/components/landing/LandingFooter";
+import { LandingReviewsAndFooter } from "@/components/landing/LandingReviewsAndFooter";
 
 export default function LandingPage() {
   return (
@@ -12,8 +12,8 @@ export default function LandingPage() {
         <HeroSection />
         <FeaturesSection />
         <PricingSection />
+        <LandingReviewsAndFooter />
       </main>
-      <LandingFooter />
     </div>
   );
 }
