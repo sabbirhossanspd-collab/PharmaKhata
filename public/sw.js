@@ -1,4 +1,4 @@
-const CACHE_NAME = "pharmakhata-shell-v1";
+const CACHE_NAME = "pharmakhata-shell-v2";
 const PRECACHE_URLS = [
   "/",
   "/manifest.json",

@@ -28,3 +28,27 @@ export function getSupabaseBrowserClient(): SupabaseClient<Database> {
 
   return browserClient;
 }
+
+/**
+ * Maps raw Supabase / browser network errors into clear Bangla messages.
+ */
+export function formatSupabaseAuthError(err: unknown, fallback: string): string {
+  const raw =
+    err instanceof Error
+      ? err.message
+      : typeof err === "object" && err !== null && "message" in err
+        ? String((err as { message?: unknown }).message ?? "")
+        : "";
+
+  const lower = raw.toLowerCase();
+  if (lower.includes("failed to fetch") || lower.includes("networkerror")) {
+    return "সার্ভারের সাথে সংযোগ পাওয়া যাচ্ছে না। মোবাইল ডেটা বা Wi-Fi চেক করে পেজটি রিফ্রেশ দিয়ে আবার চেষ্টা করুন।";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "আপনার ইমেইল এখনো ভেরিফাই করা হয়নি। ইনবক্স চেক করে ভেরিফাই করুন।";
+  }
+  if (lower.includes("already registered")) {
+    return "এই ইমেইল দিয়ে ইতিমধ্যেই অ্যাকাউন্ট খোলা হয়েছে। লগইন করুন।";
+  }
+  return raw || fallback;
+}

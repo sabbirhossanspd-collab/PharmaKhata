@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  formatSupabaseAuthError,
+  getSupabaseBrowserClient,
+} from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -44,22 +47,19 @@ export default function LoginPage() {
       });
 
       if (error) {
-        if (error.message.toLowerCase().includes("email not confirmed")) {
-          setErrorMsg(
-            "আপনার ইমেইল এখনো ভেরিফাই করা হয়নি। ইনবক্স চেক করে ভেরিফাই করুন।"
-          );
-        } else {
-          setErrorMsg("ইমেইল বা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।");
-        }
+        setErrorMsg(
+          formatSupabaseAuthError(
+            error,
+            "ইমেইল বা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।"
+          )
+        );
         return;
       }
 
       router.replace("/app");
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "লগইন করা যায়নি। আবার চেষ্টা করুন।"
+        formatSupabaseAuthError(err, "লগইন করা যায়নি। আবার চেষ্টা করুন।")
       );
     } finally {
       setLoading(false);

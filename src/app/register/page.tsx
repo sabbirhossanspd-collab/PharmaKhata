@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  formatSupabaseAuthError,
+  getSupabaseBrowserClient,
+} from "@/lib/supabase/client";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -42,7 +45,12 @@ export default function RegisterPage() {
       });
 
       if (error) {
-        setErrorMsg(error.message || "অ্যাকাউন্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।");
+        setErrorMsg(
+          formatSupabaseAuthError(
+            error,
+            "অ্যাকাউন্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।"
+          )
+        );
         return;
       }
 
@@ -54,9 +62,10 @@ export default function RegisterPage() {
       setVerificationSent(true);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "অপ্রত্যাশিত ত্রুটি হয়েছে। আবার চেষ্টা করুন।"
+        formatSupabaseAuthError(
+          err,
+          "অপ্রত্যাশিত ত্রুটি হয়েছে। আবার চেষ্টা করুন।"
+        )
       );
     } finally {
       setLoading(false);
