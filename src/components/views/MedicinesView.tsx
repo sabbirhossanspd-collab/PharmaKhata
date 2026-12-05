@@ -1,7 +1,17 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Download, Lock, Minus, Pill, Plus, Search, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  Lock,
+  Minus,
+  Pencil,
+  Pill,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { downloadCSV } from "@/lib/csv";
 import { addDaysISO, formatDisplayDate } from "@/lib/dates";
@@ -10,6 +20,7 @@ import {
   getDeadStockStatus,
   getMedicineExpiryStatus,
 } from "@/lib/pharmacyStatus";
+import type { Medicine } from "@/types/pharmacy";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
 import { CsvUpgradeModal } from "@/components/ui/CsvUpgradeModal";
 import { ExpiryReturnsTab } from "@/components/views/medicines/ExpiryReturnsTab";
@@ -32,6 +43,7 @@ export function MedicinesView() {
     shortList,
     adjustMedicineStock,
     addMedicine,
+    updateMedicine,
     deleteMedicine,
   } = usePharmacy();
 
@@ -44,6 +56,8 @@ export function MedicinesView() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MedicineFilter>("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -55,8 +69,34 @@ export function MedicinesView() {
   const [stock, setStock] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
 
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 3500);
+  };
+
   const openModal = () => {
+    setEditingMedicine(null);
+    setName("");
+    setGenericName("");
+    setCompany("");
+    setPurchasePrice("");
+    setSellPrice("");
+    setStock("");
     setExpiryDate(addDaysISO(todayISO || "2026-12-05", 90));
+    setModalOpen(true);
+  };
+
+  const openEditModal = (med: Medicine) => {
+    setEditingMedicine(med);
+    setName(med.name);
+    setGenericName(med.genericName || "");
+    setCompany(med.company || "");
+    setPurchasePrice(String(med.purchasePrice));
+    setSellPrice(String(med.sellPrice));
+    setStock(String(med.stock));
+    setExpiryDate(med.expiryDate);
     setModalOpen(true);
   };
 
@@ -65,8 +105,7 @@ export function MedicinesView() {
     const trimmedName = name.trim();
     if (!trimmedName || !expiryDate) return;
 
-    setSubmitting(true);
-    const ok = await addMedicine({
+    const payload = {
       name: trimmedName,
       genericName: genericName.trim() || undefined,
       company: company.trim() || undefined,
@@ -74,10 +113,23 @@ export function MedicinesView() {
       sellPrice: Math.max(0, Number(sellPrice) || 0),
       stock: Math.max(0, Math.round(Number(stock) || 0)),
       expiryDate,
-    });
+    };
+
+    setSubmitting(true);
+    const ok = editingMedicine
+      ? await updateMedicine(editingMedicine.id, payload)
+      : await addMedicine(payload);
     setSubmitting(false);
 
     if (ok) {
+      if (editingMedicine) {
+        showToast(
+          isEn
+            ? "Medicine updated successfully"
+            : "ওষুধের তথ্য সফলভাবে আপডেট হয়েছে"
+        );
+      }
+      setEditingMedicine(null);
       setName("");
       setGenericName("");
       setCompany("");
@@ -251,6 +303,16 @@ export function MedicinesView() {
         <ShortListTab />
       ) : (
         <>
+          {toastMsg && (
+            <div
+              role="status"
+              className="animate-tab-enter flex items-center gap-2 rounded-2xl border border-emerald-200/80 bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-semibold text-[#059669]"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{toastMsg}</span>
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-2 px-0.5">
             <div>
               <h2 className="text-base font-semibold tracking-tight text-slate-900">
@@ -430,6 +492,20 @@ export function MedicinesView() {
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
+                          onClick={() => openEditModal(med)}
+                          aria-label={
+                            isEn
+                              ? `Edit ${med.name}`
+                              : `${med.name} সম্পাদনা করুন`
+                          }
+                          title={isEn ? "Edit" : "সম্পাদনা"}
+                          className="mr-1.5 flex h-8 w-8 items-center justify-center rounded-lg text-[#64748B] transition hover:bg-[#ECFDF5] hover:text-[#059669] active:scale-95"
+                        >
+                          <Pencil className="h-4 w-4" strokeWidth={1.85} />
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => void deleteMedicine(med.id)}
                           aria-label={
                             isEn
@@ -438,7 +514,7 @@ export function MedicinesView() {
                           }
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                         >
-                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                         </button>
 
                         <div className="flex items-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
@@ -485,8 +561,19 @@ export function MedicinesView() {
 
           <BottomSheetModal
             open={modalOpen}
-            onClose={() => setModalOpen(false)}
-            title={isEn ? "Add New Medicine" : "নতুন ওষুধ যোগ করুন"}
+            onClose={() => {
+              setModalOpen(false);
+              setEditingMedicine(null);
+            }}
+            title={
+              editingMedicine
+                ? isEn
+                  ? "Edit Medicine"
+                  : "ওষুধের তথ্য সংশোধন"
+                : isEn
+                  ? "Add New Medicine"
+                  : "নতুন ওষুধ যোগ করুন"
+            }
           >
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
@@ -615,9 +702,13 @@ export function MedicinesView() {
                     ? isEn
                       ? "Saving..."
                       : "সংরক্ষণ হচ্ছে..."
-                    : isEn
-                      ? "Save Medicine"
-                      : "সংরক্ষণ করুন"}
+                    : editingMedicine
+                      ? isEn
+                        ? "Update"
+                        : "হালনাগাদ করুন"
+                      : isEn
+                        ? "Save Medicine"
+                        : "সংরক্ষণ করুন"}
                 </button>
               </div>
             </form>

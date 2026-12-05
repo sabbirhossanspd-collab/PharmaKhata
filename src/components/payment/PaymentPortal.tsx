@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
 import { mapShopRow } from "@/context/PharmacyContext";
-import { formatBanglaDate, toLocalISODate } from "@/lib/dates";
+import { diffDaysISO, formatBanglaDate, toLocalISODate } from "@/lib/dates";
 import { buildAdminWhatsAppUrl, formatCurrency } from "@/lib/format";
 import {
   getCurrencyPricingTier,
@@ -426,7 +426,9 @@ export function PaymentPortal() {
   }
 
   const isExpired = Boolean(
-    todayISO && shop.subscriptionEnd && shop.subscriptionEnd < todayISO
+    todayISO &&
+      shop.subscriptionEnd &&
+      diffDaysISO(shop.subscriptionEnd, todayISO) <= 0
   );
   const statusBadge = !shop.isActive
     ? {
@@ -479,6 +481,29 @@ export function PaymentPortal() {
       </header>
 
       <main className="mx-auto max-w-2xl space-y-5 px-4 py-6 sm:py-8">
+        {(isExpired || !shop.isActive) && (
+          <div
+            role="alert"
+            className="animate-tab-enter flex items-start gap-3 rounded-2xl border border-red-200 bg-[#FEF2F2] p-4"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#DC2626]">
+              <AlertCircle className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[#DC2626]">
+                {lang === "en"
+                  ? "Your free trial / subscription has ended"
+                  : "আপনার ফ্রি ট্রায়াল / সাবস্ক্রিপশন শেষ হয়েছে"}
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-red-700/90">
+                {lang === "en"
+                  ? "Choose a Monthly or Yearly plan below and submit your TrxID to unlock your pharmacy immediately."
+                  : "অ্যাপ আবার সচল করতে নিচে থেকে মাসিক বা বাৎসরিক প্যাকেজ বেছে পেমেন্ট করে TrxID জমা দিন।"}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Shop Subscription Overview Card */}
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -599,9 +624,13 @@ export function PaymentPortal() {
                 ? lang === "bn"
                   ? "বাৎসরিক (Yearly)"
                   : "Yearly"
-                : lang === "bn"
-                  ? "মাসিক (Monthly)"
-                  : "Monthly"}
+                : shop.planType === "monthly"
+                  ? lang === "bn"
+                    ? "মাসিক (Monthly)"
+                    : "Monthly"
+                  : lang === "bn"
+                    ? "ফ্রি ট্রায়াল (Trial)"
+                    : "Free Trial"}
             </span>
           </div>
 

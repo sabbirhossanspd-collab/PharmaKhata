@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
+import { addDaysISO, toLocalISODate } from "@/lib/dates";
 import {
   formatSupabaseAuthError,
   getSupabaseBrowserClient,
@@ -56,7 +57,23 @@ export default function RegisterPage() {
         return;
       }
 
-      if (data.session) {
+      if (data.session?.user) {
+        const trialEnd = addDaysISO(toLocalISODate(new Date()), 30);
+        await supabase.from("shops").upsert(
+          {
+            owner_id: data.session.user.id,
+            shop_name: pharmacyName.trim() || "আমার ফার্মেসি",
+            phone: phone.trim() || null,
+            country: "BD",
+            country_code: "88",
+            currency_symbol: "৳",
+            language: "bn",
+            plan_type: "trial",
+            is_active: true,
+            subscription_end: trialEnd,
+          },
+          { onConflict: "owner_id", ignoreDuplicates: true }
+        );
         router.replace("/app");
         return;
       }

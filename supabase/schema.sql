@@ -20,7 +20,7 @@ create table if not exists public.shops (
   country_code text not null default '88' check (char_length(trim(country_code)) between 1 and 6),
   currency_symbol text not null default '৳' check (char_length(trim(currency_symbol)) between 1 and 8),
   language text not null default 'bn' check (language in ('bn', 'en')),
-  plan_type text not null default 'yearly' check (plan_type in ('monthly', 'yearly')),
+  plan_type text not null default 'trial' check (plan_type in ('trial', 'monthly', 'yearly')),
   is_active boolean not null default true,
   subscription_end date not null default ((current_date + interval '30 days')::date),
   created_at timestamptz not null default now(),
@@ -28,7 +28,16 @@ create table if not exists public.shops (
 );
 
 alter table public.shops
-  add column if not exists plan_type text not null default 'yearly' check (plan_type in ('monthly', 'yearly'));
+  add column if not exists plan_type text not null default 'trial';
+
+alter table public.shops
+  alter column plan_type set default 'trial';
+
+alter table public.shops
+  drop constraint if exists shops_plan_type_check;
+
+alter table public.shops
+  add constraint shops_plan_type_check check (plan_type in ('trial', 'monthly', 'yearly'));
 
 -- 3. MEDICINES TABLE
 create table if not exists public.medicines (

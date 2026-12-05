@@ -8,7 +8,7 @@ export interface Profile {
   role: "owner" | "super_admin";
 }
 
-export type ShopPlanType = "monthly" | "yearly";
+export type ShopPlanType = "trial" | "monthly" | "yearly";
 
 export interface Shop {
   id: string;

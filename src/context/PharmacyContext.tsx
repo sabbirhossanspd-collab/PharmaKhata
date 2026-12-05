@@ -25,7 +25,7 @@ import type {
   WhatsAppCountryCode,
 } from "@/types/pharmacy";
 import type { Database } from "@/types/database";
-import { toLocalISODate } from "@/lib/dates";
+import { addDaysISO, toLocalISODate } from "@/lib/dates";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
@@ -63,6 +63,10 @@ interface PharmacyContextValue {
   supplierBills: SupplierBill[];
   adjustMedicineStock: (id: string, delta: number) => Promise<void>;
   addMedicine: (
+    medicine: Omit<Medicine, "id" | "shopId" | "lastSoldAt">
+  ) => Promise<boolean>;
+  updateMedicine: (
+    id: string,
     medicine: Omit<Medicine, "id" | "shopId" | "lastSoldAt">
   ) => Promise<boolean>;
   deleteMedicine: (id: string) => Promise<void>;
@@ -130,7 +134,12 @@ export function mapShopRow(row: ShopRow): Shop {
     countryCode: row.country_code || "88",
     currencySymbol: row.currency_symbol || "৳",
     language: row.language === "en" ? "en" : "bn",
-    planType: row.plan_type === "monthly" ? "monthly" : "yearly",
+    planType:
+      row.plan_type === "monthly"
+        ? "monthly"
+        : row.plan_type === "yearly"
+          ? "yearly"
+          : "trial",
     isActive: row.is_active,
     subscriptionEnd: row.subscription_end,
     createdAt: row.created_at,
@@ -292,7 +301,9 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
             country_code: "88",
             currency_symbol: "৳",
             language: "bn",
+            plan_type: "trial",
             is_active: true,
+            subscription_end: addDaysISO(today, 30),
           })
           .select("*")
           .single();
@@ -304,7 +315,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       const mappedShop = mapShopRow(resolvedShopRow);
       setShop(mappedShop);
 
-      if (!mappedShop.isActive) {
+      if (!mappedShop.isActive || mappedShop.subscriptionEnd < today) {
         setData(EMPTY_DATA);
         setAuthStatus("ready");
         return;
@@ -543,6 +554,49 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         setMutationError(
           formatSupabaseError(err, "নতুন ওষুধ সংরক্ষণ করা যায়নি।")
+        );
+        return false;
+      }
+    },
+    [shop]
+  );
+
+  const updateMedicine = useCallback(
+    async (
+      id: string,
+      medicine: Omit<Medicine, "id" | "shopId" | "lastSoldAt">
+    ): Promise<boolean> => {
+      if (!shop) return false;
+      setMutationError(null);
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: updated, error } = await supabase
+          .from("medicines")
+          .update({
+            name: medicine.name,
+            generic_name: medicine.genericName || null,
+            company: medicine.company || null,
+            purchase_price: medicine.purchasePrice,
+            sell_price: medicine.sellPrice,
+            stock: medicine.stock,
+            expiry_date: medicine.expiryDate,
+          })
+          .eq("id", id)
+          .eq("shop_id", shop.id)
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        const mapped = mapMedicineRow(updated);
+        setData((prev) => ({
+          ...prev,
+          medicines: prev.medicines.map((m) => (m.id === id ? mapped : m)),
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "ওষুধের তথ্য আপডেট করা যায়নি।")
         );
         return false;
       }
@@ -1292,6 +1346,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       supplierBills: data.supplierBills,
       adjustMedicineStock,
       addMedicine,
+      updateMedicine,
       deleteMedicine,
       addExpiryReturn,
       settleExpiryReturn,
@@ -1325,6 +1380,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       data,
       adjustMedicineStock,
       addMedicine,
+      updateMedicine,
       deleteMedicine,
       addExpiryReturn,
       settleExpiryReturn,

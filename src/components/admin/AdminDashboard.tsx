@@ -647,13 +647,24 @@ export function AdminDashboard() {
                           className="transition hover:bg-[#F8FAFC]/70"
                         >
                           <td className="px-6 py-4">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold text-slate-900">
                                 {shop.shopName}
                               </span>
                               <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
                                 {shop.currencySymbol}
                               </span>
+                              {shop.planType === "trial" ? (
+                                <span className="rounded-full border border-amber-200 bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#D97706]">
+                                  ট্রায়াল
+                                </span>
+                              ) : (
+                                <span className="rounded-full border border-emerald-200 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#059669]">
+                                  {shop.planType === "yearly"
+                                    ? "বাৎসরিক"
+                                    : "মাসিক"}
+                                </span>
+                              )}
                             </div>
                             <p className="mt-0.5 text-xs text-slate-500">
                               {ownerEmail || "ইমেইল লোড হচ্ছে বা পাওয়া যায়নি"}
@@ -815,13 +826,24 @@ export function AdminDashboard() {
                     <div key={shop.id} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <h3 className="truncate text-sm font-semibold text-slate-900">
                               {shop.shopName}
                             </h3>
                             <span className="shrink-0 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                               {shop.currencySymbol}
                             </span>
+                            {shop.planType === "trial" ? (
+                              <span className="shrink-0 rounded-full border border-amber-200 bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold text-[#D97706]">
+                                ট্রায়াল
+                              </span>
+                            ) : (
+                              <span className="shrink-0 rounded-full border border-emerald-200 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#059669]">
+                                {shop.planType === "yearly"
+                                  ? "বাৎসরিক"
+                                  : "মাসিক"}
+                              </span>
+                            )}
                           </div>
                           <p className="mt-0.5 truncate text-xs text-slate-500">
                             {ownerEmail || "ইমেইল পাওয়া যায়নি"}
