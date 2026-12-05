@@ -12,7 +12,7 @@ export type Database = {
   };
   public: {
     Tables: {
-      cashbook_entries: {
+      cashbook: {
         Row: {
           created_at: string;
           due: number;
@@ -138,6 +138,30 @@ export type Database = {
           },
         ];
       };
+      profiles: {
+        Row: {
+          created_at: string;
+          full_name: string | null;
+          id: string;
+          role: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          full_name?: string | null;
+          id: string;
+          role?: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          full_name?: string | null;
+          id?: string;
+          role?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       reviews: {
         Row: {
           comment: string;
@@ -170,43 +194,46 @@ export type Database = {
       };
       shops: {
         Row: {
+          country: string;
+          country_code: string;
           created_at: string;
-          currency: string;
+          currency_symbol: string;
           id: string;
           is_active: boolean;
-          name: string;
+          language: string;
           owner_id: string;
-          owner_name: string | null;
           phone: string | null;
+          shop_name: string;
           subscription_end: string;
           updated_at: string;
-          whatsapp_country_code: string;
         };
         Insert: {
+          country?: string;
+          country_code?: string;
           created_at?: string;
-          currency?: string;
+          currency_symbol?: string;
           id?: string;
           is_active?: boolean;
-          name?: string;
+          language?: string;
           owner_id: string;
-          owner_name?: string | null;
           phone?: string | null;
+          shop_name?: string;
           subscription_end?: string;
           updated_at?: string;
-          whatsapp_country_code?: string;
         };
         Update: {
+          country?: string;
+          country_code?: string;
           created_at?: string;
-          currency?: string;
+          currency_symbol?: string;
           id?: string;
           is_active?: boolean;
-          name?: string;
+          language?: string;
           owner_id?: string;
-          owner_name?: string | null;
           phone?: string | null;
+          shop_name?: string;
           subscription_end?: string;
           updated_at?: string;
-          whatsapp_country_code?: string;
         };
         Relationships: [];
       };

@@ -1,14 +1,22 @@
 export type CurrencySymbol = "৳" | "₹";
 export type WhatsAppCountryCode = "88" | "91";
+export type AppLanguage = "bn" | "en";
+
+export interface Profile {
+  id: string;
+  fullName?: string;
+  role: "owner" | "super_admin";
+}
 
 export interface Shop {
   id: string;
   ownerId: string;
-  name: string;
-  ownerName?: string;
+  shopName: string;
   phone?: string;
-  currency: CurrencySymbol;
-  whatsappCountryCode: WhatsAppCountryCode;
+  country: string;
+  countryCode: WhatsAppCountryCode;
+  currencySymbol: CurrencySymbol;
+  language: AppLanguage;
   isActive: boolean;
   subscriptionEnd: string;
 }

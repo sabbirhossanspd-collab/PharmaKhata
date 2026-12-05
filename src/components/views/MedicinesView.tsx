@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Download, Minus, Plus, Search } from "lucide-react";
+import { Download, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { downloadCSV } from "@/lib/csv";
 import { addDaysISO, formatBanglaDate } from "@/lib/dates";
@@ -18,7 +18,7 @@ const FILTER_OPTIONS: { id: MedicineFilter; label: string }[] = [
 ];
 
 /**
- * Medicines inventory, expiry tracking, quick +/- stock controls, CSV export, and Add Medicine modal.
+ * Medicines inventory, expiry tracking, quick +/- stock & delete controls, CSV export, and Add modal.
  */
 export function MedicinesView() {
   const {
@@ -28,16 +28,16 @@ export function MedicinesView() {
     medicines,
     adjustMedicineStock,
     addMedicine,
+    deleteMedicine,
   } = usePharmacy();
 
-  const currency = shop?.currency ?? "৳";
+  const currency = shop?.currencySymbol ?? "৳";
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MedicineFilter>("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Add medicine form state
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
   const [purchasePrice, setPurchasePrice] = useState("");
@@ -56,7 +56,7 @@ export function MedicinesView() {
     if (!trimmedName || !expiryDate) return;
 
     setSubmitting(true);
-    await addMedicine({
+    const ok = await addMedicine({
       name: trimmedName,
       company: company.trim() || undefined,
       purchasePrice: Math.max(0, Number(purchasePrice) || 0),
@@ -66,12 +66,14 @@ export function MedicinesView() {
     });
     setSubmitting(false);
 
-    setName("");
-    setCompany("");
-    setPurchasePrice("");
-    setSellPrice("");
-    setStock("");
-    setModalOpen(false);
+    if (ok) {
+      setName("");
+      setCompany("");
+      setPurchasePrice("");
+      setSellPrice("");
+      setStock("");
+      setModalOpen(false);
+    }
   };
 
   const filteredMedicines = useMemo(() => {
@@ -137,7 +139,6 @@ export function MedicinesView() {
 
   return (
     <div className="space-y-4">
-      {/* Header Action Row */}
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">
@@ -158,7 +159,6 @@ export function MedicinesView() {
         </button>
       </div>
 
-      {/* Search Bar */}
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
@@ -170,7 +170,6 @@ export function MedicinesView() {
         />
       </div>
 
-      {/* Filter Pills + CSV Export */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {FILTER_OPTIONS.map((opt) => {
@@ -203,9 +202,25 @@ export function MedicinesView() {
         </button>
       </div>
 
-      {/* Medicines List */}
       <div className="space-y-3">
-        {filteredMedicines.length === 0 ? (
+        {medicines.length === 0 ? (
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+            <p className="text-sm font-medium text-slate-700">
+              এখনো কোনো ডেটা যোগ করা হয়নি
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              আপনার ফার্মেসির প্রথম ওষুধ যোগ করে মেয়াদ ও স্টক ট্র্যাক শুরু করুন।
+            </p>
+            <button
+              type="button"
+              onClick={openModal}
+              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>ওষুধ যোগ করুন</span>
+            </button>
+          </div>
+        ) : filteredMedicines.length === 0 ? (
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
             <p className="text-sm font-medium text-slate-700">
               কোনো ওষুধ পাওয়া যায়নি
@@ -232,11 +247,21 @@ export function MedicinesView() {
                       <p className="text-xs text-slate-500">{med.company}</p>
                     )}
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${expiry.badgeClass}`}
-                  >
-                    {expiry.label}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${expiry.badgeClass}`}
+                    >
+                      {expiry.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void deleteMedicine(med.id)}
+                      aria-label={`${med.name} মুছে ফেলুন`}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-relaxed text-slate-600 tabular-nums">
@@ -302,7 +327,6 @@ export function MedicinesView() {
         )}
       </div>
 
-      {/* Add Medicine Modal */}
       <BottomSheetModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}

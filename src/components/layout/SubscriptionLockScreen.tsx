@@ -17,7 +17,7 @@ export function SubscriptionLockScreen({
   onSignOut,
 }: SubscriptionLockScreenProps) {
   const supportUrl = buildAdminWhatsAppUrl(
-    `আসসালামু আলাইকুম, আমার ফার্মেসি "${shop.name}" (ID: ${shop.id.slice(0, 8)}) এর সাবস্ক্রিপশন পুনরায় চালু করতে চাই।`
+    `আসসালামু আলাইকুম, আমার ফার্মেসি "${shop.shopName}" (ID: ${shop.id.slice(0, 8)}) এর সাবস্ক্রিপশন পুনরায় চালু করতে চাই।`
   );
 
   return (
@@ -28,7 +28,7 @@ export function SubscriptionLockScreen({
         </div>
 
         <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          {shop.name}
+          {shop.shopName}
         </p>
 
         <h1 className="mt-2 text-lg font-bold leading-snug text-slate-900">

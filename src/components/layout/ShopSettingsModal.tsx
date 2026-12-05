@@ -17,31 +17,31 @@ interface ShopSettingsModalProps {
 export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
   const { shop, updateShopSettings, signOut } = usePharmacy();
 
-  const [name, setName] = useState(shop?.name ?? "");
-  const [currency, setCurrency] = useState<CurrencySymbol>(
-    shop?.currency ?? "৳"
+  const [shopName, setShopName] = useState(shop?.shopName ?? "");
+  const [currencySymbol, setCurrencySymbol] = useState<CurrencySymbol>(
+    shop?.currencySymbol ?? "৳"
   );
   const [countryCode, setCountryCode] = useState<WhatsAppCountryCode>(
-    shop?.whatsappCountryCode ?? "88"
+    shop?.countryCode ?? "88"
   );
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) return;
+    if (!shopName.trim()) return;
 
     setSaving(true);
     setErrorMsg(null);
     const ok = await updateShopSettings({
-      name: name.trim(),
-      currency,
-      whatsappCountryCode: countryCode,
+      shopName: shopName.trim(),
+      currencySymbol,
+      countryCode,
     });
     setSaving(false);
 
     if (!ok) {
-      setErrorMsg("সেটিংস সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।");
+      setErrorMsg("সেটিংস সংরক্ষণ করা যায়নি। উপরের ত্রুটি বার্তা দেখুন।");
       return;
     }
     onClose();
@@ -63,8 +63,8 @@ export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
           <input
             type="text"
             required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            value={shopName}
+            onChange={(e) => setShopName(e.target.value)}
             placeholder="যেমন: রহমান ফার্মেসি"
             className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
           />
@@ -84,9 +84,9 @@ export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => setCurrency(opt.value)}
+                onClick={() => setCurrencySymbol(opt.value)}
                 className={`h-11 rounded-xl border text-xs font-semibold transition ${
-                  currency === opt.value
+                  currencySymbol === opt.value
                     ? "border-[#059669] bg-emerald-50 text-[#059669]"
                     : "border-[#E2E8F0] bg-[#F8FAFC] text-slate-600 hover:bg-slate-100"
                 }`}

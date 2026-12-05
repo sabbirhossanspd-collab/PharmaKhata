@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
 import { AddShopModal } from "@/components/admin/AddShopModal";
+import { mapShopRow } from "@/context/PharmacyContext";
 import {
   addDaysISO,
   diffDaysISO,
@@ -23,28 +24,12 @@ import {
 } from "@/lib/dates";
 import { formatNumberBN } from "@/lib/format";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { Database } from "@/types/database";
 import type { Shop } from "@/types/pharmacy";
 
-type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
 type GateState = "loading" | "unauthenticated" | "forbidden" | "ready" | "error";
 
-function mapRow(row: ShopRow): Shop {
-  return {
-    id: row.id,
-    ownerId: row.owner_id,
-    name: row.name,
-    ownerName: row.owner_name ?? undefined,
-    phone: row.phone ?? undefined,
-    currency: row.currency === "₹" ? "₹" : "৳",
-    whatsappCountryCode: row.whatsapp_country_code === "91" ? "91" : "88",
-    isActive: row.is_active,
-    subscriptionEnd: row.subscription_end,
-  };
-}
-
 /**
- * Super Admin panel gated strictly to app_metadata.role === 'super_admin'.
+ * Super Admin panel gated strictly to role === 'super_admin' (profiles.role or app_metadata.role).
  */
 export function AdminDashboard() {
   const [gate, setGate] = useState<GateState>("loading");
@@ -55,6 +40,7 @@ export function AdminDashboard() {
   const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [busyShopId, setBusyShopId] = useState<string | null>(null);
 
   const loadAdminData = useCallback(async () => {
@@ -74,7 +60,19 @@ export function AdminDashboard() {
 
       setAdminEmail(user.email || "");
 
-      if (user.app_metadata?.role !== "super_admin") {
+      let isAdmin = user.app_metadata?.role === "super_admin";
+      if (!isAdmin) {
+        const { data: profile, error: profErr } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (profErr) throw profErr;
+        isAdmin = profile?.role === "super_admin";
+      }
+
+      if (!isAdmin) {
         setGate("forbidden");
         return;
       }
@@ -86,7 +84,7 @@ export function AdminDashboard() {
 
       if (error) throw error;
 
-      setShops((data ?? []).map(mapRow));
+      setShops((data ?? []).map(mapShopRow));
       setGate("ready");
     } catch (err) {
       setErrorMsg(
@@ -130,6 +128,7 @@ export function AdminDashboard() {
 
   const handleToggleActive = async (shop: Shop) => {
     const nextActive = !shop.isActive;
+    setActionError(null);
     setBusyShopId(shop.id);
     setShops((prev) =>
       prev.map((s) => (s.id === shop.id ? { ...s, isActive: nextActive } : s))
@@ -149,14 +148,14 @@ export function AdminDashboard() {
           s.id === shop.id ? { ...s, isActive: shop.isActive } : s
         )
       );
-      showToast("স্ট্যাটাস আপডেট করা যায়নি।");
+      setActionError(error.message);
       return;
     }
 
     showToast(
       nextActive
-        ? `${shop.name} অ্যাক্টিভ করা হয়েছে।`
-        : `${shop.name} সাসপেন্ড করা হয়েছে।`
+        ? `${shop.shopName} অ্যাক্টিভ করা হয়েছে।`
+        : `${shop.shopName} সাসপেন্ড করা হয়েছে।`
     );
   };
 
@@ -167,6 +166,7 @@ export function AdminDashboard() {
         : todayISO;
     const nextEnd = addDaysISO(baseDate, 30);
 
+    setActionError(null);
     setBusyShopId(shop.id);
     setShops((prev) =>
       prev.map((s) =>
@@ -190,11 +190,11 @@ export function AdminDashboard() {
             : s
         )
       );
-      showToast("মেয়াদ বাড়ানো যায়নি।");
+      setActionError(error.message);
       return;
     }
 
-    showToast(`${shop.name}-এর মেয়াদ +৩০ দিন বাড়ানো হয়েছে।`);
+    showToast(`${shop.shopName}-এর মেয়াদ +৩০ দিন বাড়ানো হয়েছে।`);
   };
 
   const handleSignOut = async () => {
@@ -213,7 +213,7 @@ export function AdminDashboard() {
       const filtered = q
         ? shops.filter(
             (s) =>
-              s.name.toLowerCase().includes(q) ||
+              s.shopName.toLowerCase().includes(q) ||
               (s.phone || "").toLowerCase().includes(q)
           )
         : shops;
@@ -305,11 +305,16 @@ export function AdminDashboard() {
   if (gate === "error") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
-        <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 text-center shadow-sm">
+        <div
+          role="alert"
+          className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm"
+        >
           <h1 className="text-base font-bold text-slate-900">
             তথ্য লোড করা যায়নি
           </h1>
-          <p className="mt-1.5 text-xs text-slate-500">{errorMsg}</p>
+          <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {errorMsg}
+          </p>
           <button
             type="button"
             onClick={() => void loadAdminData()}
@@ -324,7 +329,6 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
-      {/* Sticky Admin Header */}
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-3">
@@ -358,6 +362,15 @@ export function AdminDashboard() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700"
+          >
+            {actionError}
+          </div>
+        )}
+
         {toastMsg && (
           <div
             role="status"
@@ -367,7 +380,6 @@ export function AdminDashboard() {
           </div>
         )}
 
-        {/* Top 3 KPI Cards */}
         <section
           aria-label="সিস্টেম সারসংক্ষেপ"
           className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
@@ -415,7 +427,6 @@ export function AdminDashboard() {
           </div>
         </section>
 
-        {/* Search + Pharmacy Management Table */}
         <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex flex-col gap-3 border-b border-[#E2E8F0] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div>
@@ -441,11 +452,10 @@ export function AdminDashboard() {
 
           {filteredShops.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500">
-              কোনো ফার্মেসি পাওয়া যায়নি। নতুন ক্লায়েন্ট যোগ করতে &ldquo;+ নতুন ফার্মেসি&rdquo; চাপুন।
+              এখনো কোনো ডেটা যোগ করা হয়নি। নতুন ক্লায়েন্ট যোগ করতে &ldquo;+ নতুন ফার্মেসি&rdquo; চাপুন।
             </div>
           ) : (
             <>
-              {/* Desktop Table */}
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-500">
@@ -473,17 +483,12 @@ export function AdminDashboard() {
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-2">
                               <span className="font-semibold text-slate-900">
-                                {shop.name}
+                                {shop.shopName}
                               </span>
                               <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                                {shop.currency}
+                                {shop.currencySymbol}
                               </span>
                             </div>
-                            {shop.ownerName && (
-                              <p className="mt-0.5 text-xs text-slate-500">
-                                {shop.ownerName}
-                              </p>
-                            )}
                           </td>
 
                           <td className="px-4 py-4 text-xs font-medium text-slate-700 tabular-nums">
@@ -539,7 +544,7 @@ export function AdminDashboard() {
                                 type="button"
                                 role="switch"
                                 aria-checked={shop.isActive}
-                                aria-label={`${shop.name} স্ট্যাটাস পরিবর্তন`}
+                                aria-label={`${shop.shopName} স্ট্যাটাস পরিবর্তন`}
                                 disabled={isBusy}
                                 onClick={() => void handleToggleActive(shop)}
                                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] disabled:opacity-50 ${
@@ -565,7 +570,6 @@ export function AdminDashboard() {
                 </table>
               </div>
 
-              {/* Mobile Card List */}
               <div className="divide-y divide-[#E2E8F0] md:hidden">
                 {filteredShops.map((shop) => {
                   const daysLeft = diffDaysISO(shop.subscriptionEnd, todayISO);
@@ -577,10 +581,10 @@ export function AdminDashboard() {
                         <div>
                           <div className="flex items-center gap-2">
                             <h3 className="text-sm font-semibold text-slate-900">
-                              {shop.name}
+                              {shop.shopName}
                             </h3>
                             <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                              {shop.currency}
+                              {shop.currencySymbol}
                             </span>
                           </div>
                           <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
@@ -633,7 +637,7 @@ export function AdminDashboard() {
                           type="button"
                           role="switch"
                           aria-checked={shop.isActive}
-                          aria-label={`${shop.name} স্ট্যাটাস পরিবর্তন`}
+                          aria-label={`${shop.shopName} স্ট্যাটাস পরিবর্তন`}
                           disabled={isBusy}
                           onClick={() => void handleToggleActive(shop)}
                           className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
@@ -661,7 +665,7 @@ export function AdminDashboard() {
         onClose={() => setModalOpen(false)}
         onCreated={(newShop) => {
           setShops((prev) => [newShop, ...prev]);
-          showToast(`${newShop.name} সফলভাবে যুক্ত হয়েছে।`);
+          showToast(`${newShop.shopName} সফলভাবে যুক্ত হয়েছে।`);
         }}
       />
     </div>

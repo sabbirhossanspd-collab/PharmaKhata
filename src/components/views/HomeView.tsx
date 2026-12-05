@@ -33,9 +33,9 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
   const { isHydrated, todayISO, shop, medicines, patients, cashbook } =
     usePharmacy();
 
-  const currency = shop?.currency ?? "৳";
-  const shopName = shop?.name ?? "রহমান ফার্মেসি";
-  const countryCode = shop?.whatsappCountryCode ?? "88";
+  const currency = shop?.currencySymbol ?? "৳";
+  const shopName = shop?.shopName ?? "আমার ফার্মেসি";
+  const countryCode = shop?.countryCode ?? "88";
 
   if (!isHydrated) {
     return (
@@ -85,7 +85,6 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
 
   return (
     <div className="space-y-5">
-      {/* Greeting & Today Date */}
       <div className="flex items-center justify-between px-0.5">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">
@@ -220,7 +219,7 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
             onClick={() => onNavigateTab("patients")}
             className="inline-flex items-center gap-1 text-xs font-medium text-[#059669] hover:underline"
           >
-            <span>সব দেখুন</span>
+            <span>{patients.length === 0 ? "+ রোগী যোগ করুন" : "সব দেখুন"}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -228,7 +227,9 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
         <div className="divide-y divide-[#E2E8F0] rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           {duePatients.length === 0 ? (
             <div className="p-5 text-center text-xs text-slate-500">
-              আগামী ৩ দিনের মধ্যে কোনো রোগীর রিফিল বাকি নেই।
+              {patients.length === 0
+                ? "এখনো কোনো ডেটা যোগ করা হয়নি — রোগী ট্যাব থেকে নিয়মিত রোগী যোগ করুন।"
+                : "আগামী ৩ দিনের মধ্যে কোনো রোগীর রিফিল বাকি নেই।"}
             </div>
           ) : (
             duePatients.map(({ patient, refill }) => (
@@ -285,7 +286,9 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
             onClick={() => onNavigateTab("medicines")}
             className="inline-flex items-center gap-1 text-xs font-medium text-[#059669] hover:underline"
           >
-            <span>ওষুধ তালিকা</span>
+            <span>
+              {medicines.length === 0 ? "+ ওষুধ যোগ করুন" : "ওষুধ তালিকা"}
+            </span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -293,7 +296,7 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
         <div className="divide-y divide-[#E2E8F0] rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           {topExpiring.length === 0 ? (
             <div className="p-5 text-center text-xs text-slate-500">
-              এখনো কোনো ওষুধ যোগ করা হয়নি।
+              এখনো কোনো ডেটা যোগ করা হয়নি — ওষুধ ট্যাব থেকে প্রথম ওষুধ যোগ করুন।
             </div>
           ) : (
             topExpiring.map(({ med, expiry }) => (

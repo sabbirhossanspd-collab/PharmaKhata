@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
+import { mapShopRow } from "@/context/PharmacyContext";
 import { addDaysISO, toLocalISODate } from "@/lib/dates";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { CurrencySymbol, Shop } from "@/types/pharmacy";
@@ -13,20 +14,6 @@ interface AddShopModalProps {
   open: boolean;
   onClose: () => void;
   onCreated: (shop: Shop) => void;
-}
-
-function mapAdminShopRow(row: ShopRow): Shop {
-  return {
-    id: row.id,
-    ownerId: row.owner_id,
-    name: row.name,
-    ownerName: row.owner_name ?? undefined,
-    phone: row.phone ?? undefined,
-    currency: row.currency === "₹" ? "₹" : "৳",
-    whatsappCountryCode: row.whatsapp_country_code === "91" ? "91" : "88",
-    isActive: row.is_active,
-    subscriptionEnd: row.subscription_end,
-  };
 }
 
 /**
@@ -76,7 +63,7 @@ export function AddShopModal({ open, onClose, onCreated }: AddShopModalProps) {
         return;
       }
 
-      onCreated(mapAdminShopRow(data.shop));
+      onCreated(mapShopRow(data.shop));
       setShopName("");
       setEmail("");
       setPassword("");

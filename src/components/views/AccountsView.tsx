@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Download, Plus, Wallet } from "lucide-react";
+import { Download, Plus, Trash2, Wallet } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { downloadCSV } from "@/lib/csv";
 import { formatBanglaDate, getMonthKey } from "@/lib/dates";
@@ -9,18 +9,23 @@ import { formatCurrency, formatNumberBN } from "@/lib/format";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
 
 /**
- * Simple pharmacy cashbook with monthly summary banner, CSV export, and daily entry logging.
+ * Simple pharmacy cashbook with monthly summary banner, CSV export, delete, and daily entry logging.
  */
 export function AccountsView() {
-  const { isHydrated, todayISO, shop, cashbook, addCashbookEntry } =
-    usePharmacy();
+  const {
+    isHydrated,
+    todayISO,
+    shop,
+    cashbook,
+    addCashbookEntry,
+    deleteCashbookEntry,
+  } = usePharmacy();
 
-  const currency = shop?.currency ?? "৳";
+  const currency = shop?.currencySymbol ?? "৳";
 
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Add cashbook entry form state
   const [date, setDate] = useState("");
   const [sales, setSales] = useState("");
   const [expenses, setExpenses] = useState("");
@@ -37,7 +42,7 @@ export function AccountsView() {
     if (!date) return;
 
     setSubmitting(true);
-    await addCashbookEntry({
+    const ok = await addCashbookEntry({
       date,
       sales: Math.max(0, Number(sales) || 0),
       expenses: Math.max(0, Number(expenses) || 0),
@@ -46,11 +51,13 @@ export function AccountsView() {
     });
     setSubmitting(false);
 
-    setSales("");
-    setExpenses("");
-    setDue("");
-    setNote("");
-    setModalOpen(false);
+    if (ok) {
+      setSales("");
+      setExpenses("");
+      setDue("");
+      setNote("");
+      setModalOpen(false);
+    }
   };
 
   const { monthlyTotals, sortedEntries } = useMemo(() => {
@@ -120,7 +127,6 @@ export function AccountsView() {
 
   return (
     <div className="space-y-4">
-      {/* Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">
@@ -141,7 +147,6 @@ export function AccountsView() {
         </button>
       </div>
 
-      {/* Monthly Summary Banner */}
       <section
         aria-label="মাসিক হিসাবের সারসংক্ষেপ"
         className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
@@ -193,7 +198,6 @@ export function AccountsView() {
         </div>
       </section>
 
-      {/* Chronological Daily Cashbook List */}
       <section aria-label="দৈনিক হিসাবের তালিকা" className="space-y-2.5">
         <div className="flex items-center justify-between px-0.5">
           <h3 className="text-sm font-semibold text-slate-900">
@@ -213,8 +217,21 @@ export function AccountsView() {
 
         <div className="space-y-2.5">
           {sortedEntries.length === 0 ? (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-xs text-slate-500">
-              এখনো কোনো দৈনিক হিসাব যোগ করা হয়নি।
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+              <p className="text-sm font-medium text-slate-700">
+                এখনো কোনো ডেটা যোগ করা হয়নি
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                প্রতিদিনের বিক্রি, খরচ ও বাকি হিসাব লিখে রাখতে নিচের বাটনে চাপ দিন।
+              </p>
+              <button
+                type="button"
+                onClick={openModal}
+                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                <Plus className="h-4 w-4" />
+                <span>হিসাব যোগ করুন</span>
+              </button>
             </div>
           ) : (
             sortedEntries.map((entry) => {
@@ -237,17 +254,27 @@ export function AccountsView() {
                       )}
                     </div>
 
-                    <div className="text-right">
-                      <p className="text-[10px] font-medium text-slate-400">
-                        নিট ক্যাশ
-                      </p>
-                      <p
-                        className={`text-sm font-bold tabular-nums ${
-                          dailyNet >= 0 ? "text-[#059669]" : "text-red-600"
-                        }`}
+                    <div className="flex items-start gap-2">
+                      <div className="text-right">
+                        <p className="text-[10px] font-medium text-slate-400">
+                          নিট ক্যাশ
+                        </p>
+                        <p
+                          className={`text-sm font-bold tabular-nums ${
+                            dailyNet >= 0 ? "text-[#059669]" : "text-red-600"
+                          }`}
+                        >
+                          {formatCurrency(dailyNet, currency)}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void deleteCashbookEntry(entry.id)}
+                        aria-label={`${formatBanglaDate(entry.date)}-এর হিসাব মুছে ফেলুন`}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
                       >
-                        {formatCurrency(dailyNet, currency)}
-                      </p>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
 
@@ -278,7 +305,6 @@ export function AccountsView() {
         </div>
       </section>
 
-      {/* Add Daily Cashbook Modal */}
       <BottomSheetModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}

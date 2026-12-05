@@ -36,7 +36,8 @@ export default function RegisterPage() {
         options: {
           emailRedirectTo: `${window.location.origin}/app`,
           data: {
-            pharmacy_name: pharmacyName.trim() || "রহমান ফার্মেসি",
+            full_name: ownerName.trim(),
+            pharmacy_name: pharmacyName.trim() || "আমার ফার্মেসি",
             owner_name: ownerName.trim(),
             phone: phone.trim(),
             plan,

@@ -14,6 +14,7 @@ import { ReviewModal, type ReviewRow } from "./ReviewModal";
 export function LandingReviewsAndFooter() {
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [thankYouVisible, setThankYouVisible] = useState(false);
 
@@ -23,18 +24,23 @@ export function LandingReviewsAndFooter() {
     const loadReviews = async () => {
       try {
         const supabase = getSupabaseBrowserClient();
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("reviews")
           .select("*")
           .eq("is_approved", true)
           .order("created_at", { ascending: false })
           .limit(6);
 
+        if (error) throw error;
         if (active && data) {
           setReviews(data);
         }
-      } catch {
-        // Keep section resilient if offline or env vars unavailable.
+      } catch (err) {
+        if (active) {
+          setFetchError(
+            err instanceof Error ? err.message : "রিভিউ লোড করা যায়নি।"
+          );
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -97,6 +103,15 @@ export function LandingReviewsAndFooter() {
               className="animate-tab-enter mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-[#059669]"
             >
               ধন্যবাদ! আপনার মূল্যবান রিভিউ সফলভাবে যুক্ত হয়েছে।
+            </div>
+          )}
+
+          {fetchError && (
+            <div
+              role="alert"
+              className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+            >
+              {fetchError}
             </div>
           )}
 

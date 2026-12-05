@@ -21,36 +21,42 @@ import type {
 } from "@/types/pharmacy";
 import type { Database } from "@/types/database";
 import { toLocalISODate } from "@/lib/dates";
-import { createStarterShopSeed } from "@/lib/seed";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
 type MedicineRow = Database["public"]["Tables"]["medicines"]["Row"];
 type PatientRow = Database["public"]["Tables"]["patients"]["Row"];
-type CashbookRow = Database["public"]["Tables"]["cashbook_entries"]["Row"];
+type CashbookRow = Database["public"]["Tables"]["cashbook"]["Row"];
 
 export type AuthStatus = "loading" | "unauthenticated" | "ready" | "error";
 
 interface UpdateShopInput {
-  name: string;
-  currency: CurrencySymbol;
-  whatsappCountryCode: WhatsAppCountryCode;
+  shopName: string;
+  currencySymbol: CurrencySymbol;
+  countryCode: WhatsAppCountryCode;
 }
 
 interface PharmacyContextValue {
   authStatus: AuthStatus;
   isHydrated: boolean;
   errorMessage: string | null;
+  mutationError: string | null;
+  clearMutationError: () => void;
   todayISO: string;
   shop: Shop | null;
   medicines: Medicine[];
   patients: Patient[];
   cashbook: CashbookEntry[];
   adjustMedicineStock: (id: string, delta: number) => Promise<void>;
-  addMedicine: (medicine: Omit<Medicine, "id" | "shopId">) => Promise<void>;
+  addMedicine: (medicine: Omit<Medicine, "id" | "shopId">) => Promise<boolean>;
+  deleteMedicine: (id: string) => Promise<void>;
   markPatientRefilled: (id: string) => Promise<void>;
-  addPatient: (patient: Omit<Patient, "id" | "shopId">) => Promise<void>;
-  addCashbookEntry: (entry: Omit<CashbookEntry, "id" | "shopId">) => Promise<void>;
+  addPatient: (patient: Omit<Patient, "id" | "shopId">) => Promise<boolean>;
+  deletePatient: (id: string) => Promise<void>;
+  addCashbookEntry: (
+    entry: Omit<CashbookEntry, "id" | "shopId">
+  ) => Promise<boolean>;
+  deleteCashbookEntry: (id: string) => Promise<void>;
   updateShopSettings: (input: UpdateShopInput) => Promise<boolean>;
   signOut: () => Promise<void>;
   refreshData: () => Promise<void>;
@@ -64,15 +70,27 @@ const EMPTY_DATA: PharmacyData = {
 
 const PharmacyContext = createContext<PharmacyContextValue | null>(null);
 
-function mapShopRow(row: ShopRow): Shop {
+function formatSupabaseError(err: unknown, fallback: string): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "object" && err !== null && "message" in err) {
+    const obj = err as { message?: unknown; code?: unknown; details?: unknown };
+    const msg = String(obj.message ?? fallback);
+    const code = obj.code ? ` (${String(obj.code)})` : "";
+    return `${msg}${code}`;
+  }
+  return fallback;
+}
+
+export function mapShopRow(row: ShopRow): Shop {
   return {
     id: row.id,
     ownerId: row.owner_id,
-    name: row.name,
-    ownerName: row.owner_name ?? undefined,
+    shopName: row.shop_name,
     phone: row.phone ?? undefined,
-    currency: row.currency === "₹" ? "₹" : "৳",
-    whatsappCountryCode: row.whatsapp_country_code === "91" ? "91" : "88",
+    country: row.country,
+    countryCode: row.country_code === "91" ? "91" : "88",
+    currencySymbol: row.currency_symbol === "₹" ? "₹" : "৳",
+    language: row.language === "en" ? "en" : "bn",
     isActive: row.is_active,
     subscriptionEnd: row.subscription_end,
   };
@@ -116,14 +134,20 @@ function mapCashbookRow(row: CashbookRow): CashbookEntry {
 }
 
 /**
- * Central Supabase-backed pharmacy state scoped to the authenticated user's shop_id.
+ * 100% Supabase-backed pharmacy state scoped to the authenticated user's shop_id.
+ * Never falls back to dummy data or localStorage.
  */
 export function PharmacyProvider({ children }: { children: ReactNode }) {
   const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const [todayISO, setTodayISO] = useState<string>("");
   const [shop, setShop] = useState<Shop | null>(null);
   const [data, setData] = useState<PharmacyData>(EMPTY_DATA);
+
+  const clearMutationError = useCallback(() => {
+    setMutationError(null);
+  }, []);
 
   const loadForUser = useCallback(async (user: User | null) => {
     const today = toLocalISODate(new Date());
@@ -133,6 +157,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       setShop(null);
       setData(EMPTY_DATA);
       setErrorMessage(null);
+      setMutationError(null);
       setAuthStatus("unauthenticated");
       return;
     }
@@ -140,6 +165,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
     try {
       const supabase = getSupabaseBrowserClient();
       setErrorMessage(null);
+      setMutationError(null);
 
       const { data: existingShop, error: shopError } = await supabase
         .from("shops")
@@ -151,12 +177,11 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
 
       let resolvedShopRow = existingShop;
 
-      // Auto-provision shop & starter records on the owner's very first sign-in.
+      // Auto-create default shop row on first login if none exists yet (no dummy child rows).
       if (!resolvedShopRow) {
         const meta = user.user_metadata as
           | {
               pharmacy_name?: string;
-              owner_name?: string;
               phone?: string;
             }
           | undefined;
@@ -165,11 +190,12 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
           .from("shops")
           .insert({
             owner_id: user.id,
-            name: meta?.pharmacy_name?.trim() || "রহমান ফার্মেসি",
-            owner_name: meta?.owner_name?.trim() || null,
+            shop_name: meta?.pharmacy_name?.trim() || "আমার ফার্মেসি",
             phone: meta?.phone?.trim() || null,
-            currency: "৳",
-            whatsapp_country_code: "88",
+            country: "BD",
+            country_code: "88",
+            currency_symbol: "৳",
+            language: "bn",
             is_active: true,
           })
           .select("*")
@@ -177,13 +203,6 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
 
         if (createError) throw createError;
         resolvedShopRow = createdShop;
-
-        const seed = createStarterShopSeed(createdShop.id, today);
-        await Promise.all([
-          supabase.from("medicines").insert(seed.medicines),
-          supabase.from("patients").insert(seed.patients),
-          supabase.from("cashbook_entries").insert(seed.cashbook),
-        ]);
       }
 
       const mappedShop = mapShopRow(resolvedShopRow);
@@ -207,7 +226,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
           .eq("shop_id", mappedShop.id)
           .order("last_purchase_date", { ascending: true }),
         supabase
-          .from("cashbook_entries")
+          .from("cashbook")
           .select("*")
           .eq("shop_id", mappedShop.id)
           .order("entry_date", { ascending: false }),
@@ -225,9 +244,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       setAuthStatus("ready");
     } catch (err) {
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : "ডাটাবেজ থেকে তথ্য লোড করা যায়নি।"
+        formatSupabaseError(err, "Supabase থেকে তথ্য লোড করা যায়নি।")
       );
       setAuthStatus("error");
     }
@@ -241,7 +258,10 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
         const supabase = getSupabaseBrowserClient();
         const {
           data: { session },
+          error: sessionError,
         } = await supabase.auth.getSession();
+
+        if (sessionError) throw sessionError;
 
         if (mounted) {
           await loadForUser(session?.user ?? null);
@@ -261,9 +281,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (mounted) {
           setErrorMessage(
-            err instanceof Error
-              ? err.message
-              : "Supabase সংযোগ শুরু করা যায়নি।"
+            formatSupabaseError(err, "Supabase সংযোগ শুরু করা যায়নি।")
           );
           setAuthStatus("error");
         }
@@ -283,11 +301,20 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
   }, [loadForUser]);
 
   const refreshData = useCallback(async () => {
-    const supabase = getSupabaseBrowserClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    await loadForUser(session?.user ?? null);
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+      if (error) throw error;
+      await loadForUser(session?.user ?? null);
+    } catch (err) {
+      setErrorMessage(
+        formatSupabaseError(err, "সেশন রিফ্রেশ করা যায়নি।")
+      );
+      setAuthStatus("error");
+    }
   }, [loadForUser]);
 
   const adjustMedicineStock = useCallback(
@@ -296,6 +323,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       const target = data.medicines.find((m) => m.id === id);
       if (!target) return;
 
+      setMutationError(null);
       const previousStock = target.stock;
       const nextStock = Math.max(0, previousStock + delta);
 
@@ -306,50 +334,93 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
         ),
       }));
 
-      const supabase = getSupabaseBrowserClient();
-      const { error } = await supabase
-        .from("medicines")
-        .update({ stock: nextStock })
-        .eq("id", id)
-        .eq("shop_id", shop.id);
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("medicines")
+          .update({ stock: nextStock })
+          .eq("id", id)
+          .eq("shop_id", shop.id);
 
-      if (error) {
+        if (error) throw error;
+      } catch (err) {
         setData((prev) => ({
           ...prev,
           medicines: prev.medicines.map((m) =>
             m.id === id ? { ...m, stock: previousStock } : m
           ),
         }));
+        setMutationError(
+          formatSupabaseError(err, "ওষুধের স্টক আপডেট করা যায়নি।")
+        );
       }
     },
     [shop, data.medicines]
   );
 
   const addMedicine = useCallback(
-    async (medicine: Omit<Medicine, "id" | "shopId">) => {
-      if (!shop) return;
-      const supabase = getSupabaseBrowserClient();
-      const { data: inserted, error } = await supabase
-        .from("medicines")
-        .insert({
-          shop_id: shop.id,
-          name: medicine.name,
-          company: medicine.company || null,
-          purchase_price: medicine.purchasePrice,
-          sell_price: medicine.sellPrice,
-          stock: medicine.stock,
-          expiry_date: medicine.expiryDate,
-        })
-        .select("*")
-        .single();
+    async (medicine: Omit<Medicine, "id" | "shopId">): Promise<boolean> => {
+      if (!shop) return false;
+      setMutationError(null);
 
-      if (error || !inserted) return;
-      setData((prev) => ({
-        ...prev,
-        medicines: [mapMedicineRow(inserted), ...prev.medicines],
-      }));
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: inserted, error } = await supabase
+          .from("medicines")
+          .insert({
+            shop_id: shop.id,
+            name: medicine.name,
+            company: medicine.company || null,
+            purchase_price: medicine.purchasePrice,
+            sell_price: medicine.sellPrice,
+            stock: medicine.stock,
+            expiry_date: medicine.expiryDate,
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setData((prev) => ({
+          ...prev,
+          medicines: [mapMedicineRow(inserted), ...prev.medicines],
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "নতুন ওষুধ সংরক্ষণ করা যায়নি।")
+        );
+        return false;
+      }
     },
     [shop]
+  );
+
+  const deleteMedicine = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      setMutationError(null);
+      const snapshot = data.medicines;
+
+      setData((prev) => ({
+        ...prev,
+        medicines: prev.medicines.filter((m) => m.id !== id),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("medicines")
+          .delete()
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({ ...prev, medicines: snapshot }));
+        setMutationError(formatSupabaseError(err, "ওষুধ মুছে ফেলা যায়নি।"));
+      }
+    },
+    [shop, data.medicines]
   );
 
   const markPatientRefilled = useCallback(
@@ -359,7 +430,9 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       const target = data.patients.find((p) => p.id === id);
       if (!target) return;
 
+      setMutationError(null);
       const prevDate = target.lastPurchaseDate;
+
       setData((prev) => ({
         ...prev,
         patients: prev.patients.map((p) =>
@@ -367,96 +440,187 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
         ),
       }));
 
-      const supabase = getSupabaseBrowserClient();
-      const { error } = await supabase
-        .from("patients")
-        .update({ last_purchase_date: today })
-        .eq("id", id)
-        .eq("shop_id", shop.id);
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("patients")
+          .update({ last_purchase_date: today })
+          .eq("id", id)
+          .eq("shop_id", shop.id);
 
-      if (error) {
+        if (error) throw error;
+      } catch (err) {
         setData((prev) => ({
           ...prev,
           patients: prev.patients.map((p) =>
             p.id === id ? { ...p, lastPurchaseDate: prevDate } : p
           ),
         }));
+        setMutationError(
+          formatSupabaseError(err, "রোগীর রিফিল তারিখ আপডেট করা যায়নি।")
+        );
       }
     },
     [shop, data.patients]
   );
 
   const addPatient = useCallback(
-    async (patient: Omit<Patient, "id" | "shopId">) => {
-      if (!shop) return;
-      const supabase = getSupabaseBrowserClient();
-      const { data: inserted, error } = await supabase
-        .from("patients")
-        .insert({
-          shop_id: shop.id,
-          name: patient.name,
-          phone: patient.phone,
-          medicine_name: patient.medicineName,
-          cycle_days: patient.cycleDays,
-          last_purchase_date: patient.lastPurchaseDate,
-        })
-        .select("*")
-        .single();
+    async (patient: Omit<Patient, "id" | "shopId">): Promise<boolean> => {
+      if (!shop) return false;
+      setMutationError(null);
 
-      if (error || !inserted) return;
-      setData((prev) => ({
-        ...prev,
-        patients: [mapPatientRow(inserted), ...prev.patients],
-      }));
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: inserted, error } = await supabase
+          .from("patients")
+          .insert({
+            shop_id: shop.id,
+            name: patient.name,
+            phone: patient.phone,
+            medicine_name: patient.medicineName,
+            cycle_days: patient.cycleDays,
+            last_purchase_date: patient.lastPurchaseDate,
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setData((prev) => ({
+          ...prev,
+          patients: [mapPatientRow(inserted), ...prev.patients],
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "নতুন রোগী সংরক্ষণ করা যায়নি।")
+        );
+        return false;
+      }
     },
     [shop]
   );
 
-  const addCashbookEntry = useCallback(
-    async (entry: Omit<CashbookEntry, "id" | "shopId">) => {
+  const deletePatient = useCallback(
+    async (id: string) => {
       if (!shop) return;
-      const supabase = getSupabaseBrowserClient();
-      const { data: inserted, error } = await supabase
-        .from("cashbook_entries")
-        .insert({
-          shop_id: shop.id,
-          entry_date: entry.date,
-          sales: entry.sales,
-          expenses: entry.expenses,
-          due: entry.due,
-          note: entry.note || null,
-        })
-        .select("*")
-        .single();
+      setMutationError(null);
+      const snapshot = data.patients;
 
-      if (error || !inserted) return;
       setData((prev) => ({
         ...prev,
-        cashbook: [mapCashbookRow(inserted), ...prev.cashbook],
+        patients: prev.patients.filter((p) => p.id !== id),
       }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("patients")
+          .delete()
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({ ...prev, patients: snapshot }));
+        setMutationError(formatSupabaseError(err, "রোগীর তথ্য মুছে ফেলা যায়নি।"));
+      }
+    },
+    [shop, data.patients]
+  );
+
+  const addCashbookEntry = useCallback(
+    async (entry: Omit<CashbookEntry, "id" | "shopId">): Promise<boolean> => {
+      if (!shop) return false;
+      setMutationError(null);
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: inserted, error } = await supabase
+          .from("cashbook")
+          .insert({
+            shop_id: shop.id,
+            entry_date: entry.date,
+            sales: entry.sales,
+            expenses: entry.expenses,
+            due: entry.due,
+            note: entry.note || null,
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setData((prev) => ({
+          ...prev,
+          cashbook: [mapCashbookRow(inserted), ...prev.cashbook],
+        }));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "দৈনিক হিসাব সংরক্ষণ করা যায়নি।")
+        );
+        return false;
+      }
     },
     [shop]
+  );
+
+  const deleteCashbookEntry = useCallback(
+    async (id: string) => {
+      if (!shop) return;
+      setMutationError(null);
+      const snapshot = data.cashbook;
+
+      setData((prev) => ({
+        ...prev,
+        cashbook: prev.cashbook.filter((c) => c.id !== id),
+      }));
+
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { error } = await supabase
+          .from("cashbook")
+          .delete()
+          .eq("id", id)
+          .eq("shop_id", shop.id);
+
+        if (error) throw error;
+      } catch (err) {
+        setData((prev) => ({ ...prev, cashbook: snapshot }));
+        setMutationError(formatSupabaseError(err, "হিসাব এন্ট্রি মুছে ফেলা যায়নি।"));
+      }
+    },
+    [shop, data.cashbook]
   );
 
   const updateShopSettings = useCallback(
     async (input: UpdateShopInput): Promise<boolean> => {
       if (!shop) return false;
-      const supabase = getSupabaseBrowserClient();
-      const { data: updated, error } = await supabase
-        .from("shops")
-        .update({
-          name: input.name.trim() || shop.name,
-          currency: input.currency,
-          whatsapp_country_code: input.whatsappCountryCode,
-        })
-        .eq("id", shop.id)
-        .eq("owner_id", shop.ownerId)
-        .select("*")
-        .single();
+      setMutationError(null);
 
-      if (error || !updated) return false;
-      setShop(mapShopRow(updated));
-      return true;
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data: updated, error } = await supabase
+          .from("shops")
+          .update({
+            shop_name: input.shopName.trim() || shop.shopName,
+            currency_symbol: input.currencySymbol,
+            country_code: input.countryCode,
+            country: input.countryCode === "91" ? "IN" : "BD",
+          })
+          .eq("id", shop.id)
+          .eq("owner_id", shop.ownerId)
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        setShop(mapShopRow(updated));
+        return true;
+      } catch (err) {
+        setMutationError(
+          formatSupabaseError(err, "দোকানের সেটিংস আপডেট করা যায়নি।")
+        );
+        return false;
+      }
     },
     [shop]
   );
@@ -466,6 +630,7 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setShop(null);
     setData(EMPTY_DATA);
+    setMutationError(null);
     setAuthStatus("unauthenticated");
   }, []);
 
@@ -474,6 +639,8 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       authStatus,
       isHydrated: authStatus === "ready" && Boolean(shop),
       errorMessage,
+      mutationError,
+      clearMutationError,
       todayISO,
       shop,
       medicines: data.medicines,
@@ -481,9 +648,12 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
       cashbook: data.cashbook,
       adjustMedicineStock,
       addMedicine,
+      deleteMedicine,
       markPatientRefilled,
       addPatient,
+      deletePatient,
       addCashbookEntry,
+      deleteCashbookEntry,
       updateShopSettings,
       signOut,
       refreshData,
@@ -491,14 +661,19 @@ export function PharmacyProvider({ children }: { children: ReactNode }) {
     [
       authStatus,
       errorMessage,
+      mutationError,
+      clearMutationError,
       todayISO,
       shop,
       data,
       adjustMedicineStock,
       addMedicine,
+      deleteMedicine,
       markPatientRefilled,
       addPatient,
+      deletePatient,
       addCashbookEntry,
+      deleteCashbookEntry,
       updateShopSettings,
       signOut,
       refreshData,

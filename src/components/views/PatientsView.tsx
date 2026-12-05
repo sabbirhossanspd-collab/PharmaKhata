@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, MessageCircle, Phone, Plus } from "lucide-react";
+import { CheckCircle2, MessageCircle, Phone, Plus, Trash2 } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { formatBanglaDate } from "@/lib/dates";
 import {
@@ -20,7 +20,7 @@ const FILTER_OPTIONS: { id: PatientFilter; label: string }[] = [
 ];
 
 /**
- * Regular patients list with dynamic shop WhatsApp refill reminders and refill check-off.
+ * Regular patients list with dynamic shop WhatsApp refill reminders, refill check-off, and delete.
  */
 export function PatientsView() {
   const {
@@ -30,16 +30,16 @@ export function PatientsView() {
     patients,
     markPatientRefilled,
     addPatient,
+    deletePatient,
   } = usePharmacy();
 
-  const shopName = shop?.name ?? "রহমান ফার্মেসি";
-  const countryCode = shop?.whatsappCountryCode ?? "88";
+  const shopName = shop?.shopName ?? "আমার ফার্মেসি";
+  const countryCode = shop?.countryCode ?? "88";
 
   const [filter, setFilter] = useState<PatientFilter>("due");
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Add patient form state
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [medicineName, setMedicineName] = useState("");
@@ -60,7 +60,7 @@ export function PatientsView() {
     if (!trimmedName || !trimmedMed || cleanPhone.length < 10) return;
 
     setSubmitting(true);
-    await addPatient({
+    const ok = await addPatient({
       name: trimmedName,
       phone: cleanPhone,
       medicineName: trimmedMed,
@@ -69,11 +69,13 @@ export function PatientsView() {
     });
     setSubmitting(false);
 
-    setName("");
-    setPhone("");
-    setMedicineName("");
-    setCycleDays("30");
-    setModalOpen(false);
+    if (ok) {
+      setName("");
+      setPhone("");
+      setMedicineName("");
+      setCycleDays("30");
+      setModalOpen(false);
+    }
   };
 
   const filteredPatients = useMemo(() => {
@@ -100,7 +102,6 @@ export function PatientsView() {
 
   return (
     <div className="space-y-4">
-      {/* Header Row */}
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">
@@ -121,7 +122,6 @@ export function PatientsView() {
         </button>
       </div>
 
-      {/* Filter Tabs */}
       <div className="flex items-center gap-2">
         {FILTER_OPTIONS.map((opt) => {
           const active = filter === opt.id;
@@ -142,19 +142,31 @@ export function PatientsView() {
         })}
       </div>
 
-      {/* Patient Cards */}
       <div className="space-y-3">
-        {filteredPatients.length === 0 ? (
+        {patients.length === 0 ? (
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
             <p className="text-sm font-medium text-slate-700">
-              {filter === "due"
-                ? "এই মুহূর্তে কারো রিফিল বাকি নেই"
-                : "কোনো রোগী পাওয়া যায়নি"}
+              এখনো কোনো ডেটা যোগ করা হয়নি
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {filter === "due"
-                ? "সব নিয়মিত রোগী দেখতে 'সব রোগী' ট্যাবে ক্লিক করুন।"
-                : "নতুন রোগী যোগ করতে উপরের বাটনে চাপ দিন।"}
+              নিয়মিত রোগীর তথ্য যোগ করে ১-ক্লিক WhatsApp রিফিল রিমাইন্ডার চালু করুন।
+            </p>
+            <button
+              type="button"
+              onClick={openModal}
+              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>রোগী যোগ করুন</span>
+            </button>
+          </div>
+        ) : filteredPatients.length === 0 ? (
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
+            <p className="text-sm font-medium text-slate-700">
+              এই মুহূর্তে কারো রিফিল বাকি নেই
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              সব নিয়মিত রোগী দেখতে &apos;সব রোগী&apos; ট্যাবে ক্লিক করুন।
             </p>
           </div>
         ) : (
@@ -176,11 +188,21 @@ export function PatientsView() {
                       <span>{patient.phone}</span>
                     </p>
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${refill.badgeClass}`}
-                  >
-                    {refill.label}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${refill.badgeClass}`}
+                    >
+                      {refill.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void deletePatient(patient.id)}
+                      aria-label={`${patient.name} মুছে ফেলুন`}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 text-xs leading-relaxed">
@@ -236,7 +258,6 @@ export function PatientsView() {
         )}
       </div>
 
-      {/* Add Patient Modal */}
       <BottomSheetModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}

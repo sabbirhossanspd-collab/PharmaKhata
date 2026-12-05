@@ -38,7 +38,7 @@ export function Header() {
         <div className="relative flex h-14 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h1 className="truncate text-[17px] font-semibold tracking-tight text-slate-900">
-              {shop?.name || "রহমান ফার্মেসি"}
+              {shop?.shopName || "আমার ফার্মেসি"}
             </h1>
             <span
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-[#059669]"
