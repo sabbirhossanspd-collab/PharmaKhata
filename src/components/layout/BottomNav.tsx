@@ -24,21 +24,22 @@ const EN_LABELS: Record<TabId, string> = {
   home: "Home",
   medicines: "Medicines",
   patients: "Patients",
-  accounts: "Cashbook",
+  accounts: "Accounts",
 };
 
 /**
- * Fixed 4-tab mobile-first bottom navigation bar constrained to the centered app frame.
+ * Refined 4-tab bottom navigation with crisp strokeWidth={1.75} icons,
+ * generous >=44px tap targets, subtle emerald indicator pill, and safe-area padding.
  */
 export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   const { shop } = usePharmacy();
   const isEn = shop?.language === "en";
 
   return (
-    <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-[#E2E8F0] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:border-x sm:border-[#E2E8F0]">
+    <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 border-t border-slate-200/80 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:border-x sm:border-[#E2E8F0]">
       <nav
         aria-label={isEn ? "Main Navigation" : "প্রধান নেভিগেশন"}
-        className="grid h-16 grid-cols-4"
+        className="grid h-16 grid-cols-4 px-1"
       >
         {NAV_TABS.map((tab) => {
           const Icon = TAB_ICONS[tab.id];
@@ -51,24 +52,26 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               type="button"
               onClick={() => onTabChange(tab.id)}
               aria-current={isActive ? "page" : undefined}
-              className={`group flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#059669] ${
+              className={`group flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#059669] ${
                 isActive
                   ? "text-[#059669]"
-                  : "text-slate-500 hover:text-slate-800"
+                  : "text-[#64748B] hover:text-slate-900"
               }`}
             >
               <span
-                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
-                  isActive ? "bg-emerald-50" : "group-hover:bg-slate-100/80"
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
+                  isActive
+                    ? "bg-[#ECFDF5]"
+                    : "group-hover:bg-slate-100/80"
                 }`}
               >
                 <Icon
-                  className="h-[19px] w-[19px] transition-transform duration-200 group-active:scale-90"
-                  strokeWidth={isActive ? 2.2 : 1.75}
+                  className="h-[18px] w-[18px] transition-transform duration-150 group-active:scale-90"
+                  strokeWidth={1.75}
                 />
               </span>
               <span
-                className={`text-[11px] leading-none tracking-normal ${
+                className={`text-[11px] leading-none tracking-tight ${
                   isActive ? "font-semibold" : "font-medium"
                 }`}
               >

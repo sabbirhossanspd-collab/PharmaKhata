@@ -8,7 +8,7 @@ import { formatCurrency, formatNumberLocale } from "@/lib/format";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
 
 /**
- * Expired/near-expiry stock return tracker with Pending Credit summary and 1-click settlement.
+ * Refined Expiry Return Tracker with soft summary banner, breathable rows, and 1-tap settlement.
  */
 export function ExpiryReturnsTab() {
   const {
@@ -76,95 +76,101 @@ export function ExpiryReturnsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
           <h3 className="text-base font-semibold tracking-tight text-slate-900">
             {isEn ? "Expiry Return Tracker" : "মেয়াদোত্তীর্ণ / রিটার্ন হিসাব"}
           </h3>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#64748B]">
             {isEn
-              ? "Track stock returned to reps & credit owed"
-              : "কোম্পানির প্রতিনিধির কাছে ফেরত দেওয়া ওষুধ ও ক্রেডিট"}
+              ? "Stock returned to reps & credit owed"
+              : "কোম্পানির প্রতিনিধির কাছে ফেরত ও পাওনা ক্রেডিট"}
           </p>
         </div>
 
         <button
           type="button"
           onClick={openModal}
-          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" strokeWidth={2.2} />
-          <span>{isEn ? "Add Return" : "রিটার্ন যোগ করুন"}</span>
+          <span>{isEn ? "Add Return" : "রিটার্ন যোগ"}</span>
         </button>
       </div>
 
       {/* Pending Credit Summary Banner */}
-      <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-            <RotateCcw className="h-4 w-4" />
+      <div className="flex items-center justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFBEB] text-[#D97706]">
+            <RotateCcw className="h-4 w-4" strokeWidth={1.85} />
           </span>
           <div>
-            <p className="text-xs font-medium text-amber-800">
-              {isEn ? "Total Pending Credit" : "মোট পাওনা ক্রেডিট (Pending)"}
+            <p className="text-xs font-medium text-[#64748B]">
+              {isEn ? "Pending Credit" : "মোট পাওনা ক্রেডিট"}
             </p>
-            <p className="text-xl font-bold tracking-tight text-amber-950 tabular-nums">
+            <p className="mt-0.5 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
               {formatCurrency(pendingTotal, currency, lang)}
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 tabular-nums">
+        <span className="rounded-full border border-amber-200/70 bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-semibold text-[#D97706] tabular-nums">
           {formatNumberLocale(pendingCount, lang)} {isEn ? "pending" : "টি বাকি"}
         </span>
       </div>
 
       {expiryReturns.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
-          <p className="text-sm font-medium text-slate-700">
-            {isEn ? "No data added yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-10 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#FFFBEB] text-[#D97706]">
+            <RotateCcw className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            {isEn ? "No return entries yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#64748B]">
             {isEn
-              ? "Log near-expiry stock returned to distributors to never lose credit."
+              ? "Log near-expiry stock handed to distributors to track credit recovery."
               : "মেয়াদ কাছাকাছি থাকা ওষুধ সাপ্লায়ারকে ফেরত দিলে এখানে লিখে রাখুন।"}
           </p>
           <button
             type="button"
             onClick={openModal}
-            className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" />
             <span>{isEn ? "Add Return" : "রিটার্ন যোগ করুন"}</span>
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {expiryReturns.map((item) => {
             const isSettled = item.status === "settled";
             return (
               <article
                 key={item.id}
-                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 transition-colors hover:border-slate-300"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="truncate text-sm font-semibold text-slate-900">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
                       {item.medicineName}
                     </h4>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {isEn ? "Supplier:" : "সাপ্লায়ার:"}{" "}
-                      <strong className="font-medium text-slate-700">
-                        {item.supplierName}
-                      </strong>
+                    <p className="mt-0.5 truncate text-xs text-[#64748B] tabular-nums">
+                      {item.supplierName} •{" "}
+                      {formatNumberLocale(item.qty, lang)}{" "}
+                      {isEn ? "qty" : "টি"} •{" "}
+                      {formatDisplayDate(item.returnedDate, lang)}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <strong className="text-[15px] font-bold text-slate-900 tabular-nums">
+                      {formatCurrency(item.creditAmount, currency, lang)}
+                    </strong>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                         isSettled
-                          ? "border-emerald-200 bg-emerald-50 text-[#059669]"
-                          : "border-amber-200 bg-amber-50 text-amber-800"
+                          ? "border-emerald-200/70 bg-[#ECFDF5] text-[#059669]"
+                          : "border-amber-200/70 bg-[#FFFBEB] text-[#D97706]"
                       }`}
                     >
                       {isSettled ? (
@@ -178,51 +184,38 @@ export function ExpiryReturnsTab() {
                             ? "Settled"
                             : "নিষ্পত্তি"
                           : isEn
-                            ? "Pending Credit"
+                            ? "Pending"
                             : "পাওনা আছে"}
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => void deleteExpiryReturn(item.id)}
-                      aria-label={isEn ? "Delete return" : "রিটার্ন মুছুন"}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 text-xs tabular-nums">
-                  <div className="flex items-center gap-3 text-slate-600">
-                    <span>
-                      {isEn ? "Qty:" : "পরিমাণ:"}{" "}
-                      <strong className="text-slate-900">
-                        {formatNumberLocale(item.qty, lang)}
-                      </strong>
-                    </span>
-                    <span>
-                      {isEn ? "Credit:" : "ক্রেডিট:"}{" "}
-                      <strong className="text-[#059669]">
-                        {formatCurrency(item.creditAmount, currency, lang)}
-                      </strong>
-                    </span>
-                    <span className="text-slate-400">
-                      {formatDisplayDate(item.returnedDate, lang)}
-                    </span>
-                  </div>
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void deleteExpiryReturn(item.id)}
+                    aria-label={isEn ? "Delete return" : "রিটার্ন মুছুন"}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
 
-                  {!isSettled && (
+                  {!isSettled ? (
                     <button
                       type="button"
                       onClick={() => void settleExpiryReturn(item.id)}
-                      className="inline-flex h-8 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-[#059669] transition hover:bg-emerald-100 active:scale-95"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-3 text-xs font-semibold text-[#059669] transition hover:bg-emerald-100 active:scale-95"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       <span>
                         {isEn ? "Credit Received" : "টাকা/মাল পাওয়া গেছে"}
                       </span>
                     </button>
+                  ) : (
+                    <span className="text-[11px] font-medium text-[#64748B]">
+                      {isEn ? "Completed" : "হিসাব সম্পন্ন"}
+                    </span>
                   )}
                 </div>
               </article>
@@ -278,7 +271,7 @@ export function ExpiryReturnsTab() {
                 min="1"
                 value={qty}
                 onChange={(e) => setQty(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -294,7 +287,7 @@ export function ExpiryReturnsTab() {
                 value={creditAmount}
                 onChange={(e) => setCreditAmount(e.target.value)}
                 placeholder="450"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
           </div>

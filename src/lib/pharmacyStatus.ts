@@ -37,7 +37,7 @@ export function getMedicineExpiryStatus(
       daysLeft,
       tone: "red",
       label,
-      badgeClass: "border-red-200 bg-red-50 text-red-700",
+      badgeClass: "border-red-200/70 bg-[#FEF2F2] text-[#DC2626]",
     };
   }
 
@@ -46,7 +46,7 @@ export function getMedicineExpiryStatus(
       daysLeft,
       tone: "amber",
       label: lang === "en" ? `${num}d left` : `${num} দিন বাকি`,
-      badgeClass: "border-amber-200 bg-amber-50 text-amber-700",
+      badgeClass: "border-amber-200/70 bg-[#FFFBEB] text-[#D97706]",
     };
   }
 
@@ -54,7 +54,7 @@ export function getMedicineExpiryStatus(
     daysLeft,
     tone: "green",
     label: lang === "en" ? `Safe • ${num}d` : `নিরাপদ • ${num} দিন`,
-    badgeClass: "border-emerald-200 bg-emerald-50 text-[#059669]",
+    badgeClass: "border-emerald-200/70 bg-[#ECFDF5] text-[#059669]",
   };
 }
 
@@ -99,7 +99,7 @@ export function getPatientRefillStatus(
       daysUntilRefill,
       isDueSoon,
       label: lang === "en" ? `${num}d overdue` : `${num} দিন পার হয়েছে`,
-      badgeClass: "border-red-200 bg-red-50 text-red-700",
+      badgeClass: "border-red-200/70 bg-[#FEF2F2] text-[#DC2626]",
     };
   }
 
@@ -109,7 +109,7 @@ export function getPatientRefillStatus(
       daysUntilRefill,
       isDueSoon,
       label: lang === "en" ? "Refill today" : "আজই রিফিল",
-      badgeClass: "border-emerald-200 bg-emerald-50 text-[#059669]",
+      badgeClass: "border-emerald-200/70 bg-[#ECFDF5] text-[#059669]",
     };
   }
 
@@ -119,7 +119,7 @@ export function getPatientRefillStatus(
       daysUntilRefill,
       isDueSoon,
       label: lang === "en" ? `${num}d left` : `${num} দিন বাকি`,
-      badgeClass: "border-amber-200 bg-amber-50 text-amber-700",
+      badgeClass: "border-amber-200/70 bg-[#FFFBEB] text-[#D97706]",
     };
   }
 

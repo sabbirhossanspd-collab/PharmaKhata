@@ -9,7 +9,8 @@ import type { SupplierBill } from "@/types/pharmacy";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
 
 /**
- * Supplier / MR Payment Tracker with pending payables summary and partial payment modal.
+ * Refined Supplier / MR Payment Tracker with soft status pills, right-aligned tabular-nums balances,
+ * inline partial payment action, and bottom-sheet drawers.
  */
 export function SupplierBillsTab() {
   const {
@@ -99,12 +100,12 @@ export function SupplierBillsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
           <h3 className="text-base font-semibold tracking-tight text-slate-900">
             {isEn ? "Supplier / MR Bills" : "সাপ্লায়ার ও এমআর বিল"}
           </h3>
-          <p className="text-xs text-slate-500 tabular-nums">
+          <p className="text-xs text-[#64748B] tabular-nums">
             {isEn
               ? `${formatNumberLocale(unpaidCount, lang)} pending invoices`
               : `${formatNumberLocale(unpaidCount, lang)}টি বিল পরিশোধ বাকি`}
@@ -114,7 +115,7 @@ export function SupplierBillsTab() {
         <button
           type="button"
           onClick={openAddModal}
-          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" strokeWidth={2.2} />
           <span>{isEn ? "Add Bill" : "বিল যোগ"}</span>
@@ -122,47 +123,50 @@ export function SupplierBillsTab() {
       </div>
 
       {/* Pending Payables Banner */}
-      <div className="flex items-center justify-between rounded-2xl border border-red-200 bg-red-50/70 p-4">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-100 text-red-700">
-            <Building2 className="h-4 w-4" />
+      <div className="flex items-center justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF2F2] text-[#DC2626]">
+            <Building2 className="h-4 w-4" strokeWidth={1.85} />
           </span>
           <div>
-            <p className="text-xs font-medium text-red-700">
-              {isEn ? "Total Pending Payables" : "সাপ্লায়ার মোট বাকি"}
+            <p className="text-xs font-medium text-[#64748B]">
+              {isEn ? "Pending Payables" : "সাপ্লায়ার মোট বাকি"}
             </p>
-            <p className="mt-0.5 text-xl font-bold tracking-tight text-red-900 tabular-nums">
+            <p className="mt-0.5 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
               {formatCurrency(pendingPayables, currency, lang)}
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 tabular-nums">
+        <span className="rounded-full border border-red-200/70 bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] tabular-nums">
           {formatNumberLocale(supplierBills.length, lang)}{" "}
           {isEn ? "bills" : "টি বিল"}
         </span>
       </div>
 
       {supplierBills.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
-          <p className="text-sm font-medium text-slate-700">
-            {isEn ? "No data added yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-10 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#FEF2F2] text-[#DC2626]">
+            <Building2 className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            {isEn ? "No supplier bills yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#64748B]">
             {isEn
-              ? "Track distributor invoices, partial payments, and due dates here."
+              ? "Track distributor invoices, partial payments, and due dates cleanly."
               : "কোম্পানি বা ডিস্ট্রিবিউটরের চালান ও আংশিক পেমেন্ট এখানে ট্র্যাক করুন।"}
           </p>
           <button
             type="button"
             onClick={openAddModal}
-            className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" />
             <span>{isEn ? "Add Supplier Bill" : "সাপ্লায়ার বিল যোগ করুন"}</span>
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {supplierBills.map((bill) => {
             const remaining = Math.max(0, bill.totalBill - bill.paidAmount);
             const isSettled = remaining <= 0;
@@ -170,19 +174,19 @@ export function SupplierBillsTab() {
             return (
               <article
                 key={bill.id}
-                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 transition-colors hover:border-slate-300"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="truncate text-sm font-semibold text-slate-900">
+                      <h4 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
                         {bill.supplierName}
                       </h4>
                       <span
                         className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                           isSettled
-                            ? "border-emerald-200 bg-emerald-50 text-[#059669]"
-                            : "border-red-200 bg-red-50 text-red-700"
+                            ? "border-emerald-200/70 bg-[#ECFDF5] text-[#059669]"
+                            : "border-red-200/70 bg-[#FEF2F2] text-[#DC2626]"
                         }`}
                       >
                         {isSettled && <CheckCircle2 className="h-3 w-3" />}
@@ -195,80 +199,84 @@ export function SupplierBillsTab() {
                             : "বাকি"}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      {bill.mrPhone ? `MR: ${bill.mrPhone}` : isEn ? "No MR phone" : "ফোন নেই"}
+                    <p className="mt-0.5 truncate text-xs text-[#64748B] tabular-nums">
+                      {bill.mrPhone
+                        ? `MR: ${bill.mrPhone}`
+                        : isEn
+                          ? "No MR phone"
+                          : "ফোন নেই"}
                       {bill.dueDate
-                        ? ` • ${isEn ? "Due:" : "পরিশোধ:"} ${formatDisplayDate(bill.dueDate, lang)}`
+                        ? ` • ${isEn ? "Due:" : "তারিখ:"} ${formatDisplayDate(bill.dueDate, lang)}`
                         : ""}
                     </p>
                     {bill.note && (
-                      <p className="mt-1 text-xs text-slate-600">{bill.note}</p>
+                      <p className="mt-1 truncate text-xs text-[#64748B]">
+                        {bill.note}
+                      </p>
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void deleteSupplierBill(bill.id)}
-                    aria-label={isEn ? "Delete bill" : "বিল মুছুন"}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-[#F8FAFC] p-2.5 text-center text-xs tabular-nums">
-                  <div>
-                    <span className="block text-[10px] text-slate-500">
-                      {isEn ? "Total Bill" : "মোট বিল"}
-                    </span>
-                    <strong className="font-semibold text-slate-900">
-                      {formatCurrency(bill.totalBill, currency, lang)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] text-slate-500">
-                      {isEn ? "Paid" : "পরিশোধ"}
-                    </span>
-                    <strong className="font-semibold text-[#059669]">
-                      {formatCurrency(bill.paidAmount, currency, lang)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] text-slate-500">
-                      {isEn ? "Remaining" : "বাকি"}
-                    </span>
-                    <strong
-                      className={`font-semibold ${
-                        isSettled ? "text-[#059669]" : "text-red-600"
-                      }`}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="text-right">
+                      <span className="block text-[10px] font-medium text-[#64748B]">
+                        {isEn ? "Remaining" : "বাকি"}
+                      </span>
+                      <strong
+                        className={`text-[15px] font-bold tabular-nums ${
+                          isSettled ? "text-[#059669]" : "text-[#DC2626]"
+                        }`}
+                      >
+                        {formatCurrency(remaining, currency, lang)}
+                      </strong>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void deleteSupplierBill(bill.id)}
+                      aria-label={isEn ? "Delete bill" : "বিল মুছুন"}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                     >
-                      {formatCurrency(remaining, currency, lang)}
-                    </strong>
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </button>
                   </div>
                 </div>
 
-                {!isSettled && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPayTarget(bill);
-                      setPaymentAmount("");
-                    }}
-                    className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-[#059669] transition hover:bg-[#059669] hover:text-white active:scale-[0.98]"
-                  >
-                    <Banknote className="h-3.5 w-3.5" />
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs tabular-nums">
+                  <div className="flex items-center gap-3 text-[#64748B]">
                     <span>
-                      {isEn ? "Log Payment" : "পেমেন্ট পরিশোধ করুন"}
+                      {isEn ? "Bill:" : "বিল:"}{" "}
+                      <strong className="font-semibold text-slate-800">
+                        {formatCurrency(bill.totalBill, currency, lang)}
+                      </strong>
                     </span>
-                  </button>
-                )}
+                    <span>
+                      {isEn ? "Paid:" : "জমা:"}{" "}
+                      <strong className="font-semibold text-[#059669]">
+                        {formatCurrency(bill.paidAmount, currency, lang)}
+                      </strong>
+                    </span>
+                  </div>
+
+                  {!isSettled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPayTarget(bill);
+                        setPaymentAmount("");
+                      }}
+                      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-3 text-xs font-semibold text-[#059669] transition hover:bg-emerald-100 active:scale-95"
+                    >
+                      <Banknote className="h-3.5 w-3.5" />
+                      <span>{isEn ? "Pay Bill" : "পেমেন্ট দিন"}</span>
+                    </button>
+                  )}
+                </div>
               </article>
             );
           })}
         </div>
       )}
 
-      {/* Add Supplier Bill Modal */}
+      {/* Add Supplier Bill Bottom Sheet */}
       <BottomSheetModal
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -301,7 +309,7 @@ export function SupplierBillsTab() {
                 value={mrPhone}
                 onChange={(e) => setMrPhone(e.target.value)}
                 placeholder="017XXXXXXXX"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -331,7 +339,7 @@ export function SupplierBillsTab() {
                 value={totalBill}
                 onChange={(e) => setTotalBill(e.target.value)}
                 placeholder="5000"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -348,7 +356,7 @@ export function SupplierBillsTab() {
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
                 placeholder="0"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -382,7 +390,7 @@ export function SupplierBillsTab() {
         </form>
       </BottomSheetModal>
 
-      {/* Log Partial / Full Supplier Payment Modal */}
+      {/* Partial / Full Supplier Payment Bottom Sheet */}
       <BottomSheetModal
         open={Boolean(payTarget)}
         onClose={() => setPayTarget(null)}
@@ -394,9 +402,9 @@ export function SupplierBillsTab() {
               <p className="font-semibold text-slate-900">
                 {payTarget.supplierName}
               </p>
-              <p className="mt-1 text-slate-600 tabular-nums">
+              <p className="mt-1 text-[#64748B] tabular-nums">
                 {isEn ? "Remaining:" : "বাকি আছে:"}{" "}
-                <strong className="text-red-600">
+                <strong className="text-[#DC2626]">
                   {formatCurrency(
                     Math.max(0, payTarget.totalBill - payTarget.paidAmount),
                     currency,
@@ -435,7 +443,7 @@ export function SupplierBillsTab() {
                 step="0.5"
                 value={paymentAmount}
                 onChange={(e) => setPaymentAmount(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 

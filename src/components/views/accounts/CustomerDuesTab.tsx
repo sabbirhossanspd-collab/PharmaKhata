@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
   Banknote,
+  BookUser,
   CheckCircle2,
   MessageCircle,
   Plus,
@@ -20,7 +21,8 @@ import type { CustomerDue } from "@/types/pharmacy";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
 
 /**
- * Customer Credit / Baki Ledger with partial/full payment logging and 1-click bilingual WhatsApp reminders.
+ * Refined Customer Credit / Baki Ledger with breathable rows, right-aligned tabular-nums balances,
+ * compact inline WhatsApp & collection buttons, and bottom-sheet drawers.
  */
 export function CustomerDuesTab() {
   const {
@@ -113,14 +115,14 @@ export function CustomerDuesTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-0.5">
         <div>
           <h3 className="text-base font-semibold tracking-tight text-slate-900">
-            {isEn ? "Customer Credit / Baki" : "কাস্টমার বাকি খাতা"}
+            {isEn ? "Customer Baki Ledger" : "কাস্টমার বাকি খাতা"}
           </h3>
-          <p className="text-xs text-slate-500 tabular-nums">
+          <p className="text-xs text-[#64748B] tabular-nums">
             {isEn
-              ? `${formatNumberLocale(activeCount, lang)} accounts with due balance`
+              ? `${formatNumberLocale(activeCount, lang)} accounts with balance`
               : `${formatNumberLocale(activeCount, lang)} জনের বাকি পাওনা রয়েছে`}
           </p>
         </div>
@@ -128,7 +130,7 @@ export function CustomerDuesTab() {
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" strokeWidth={2.2} />
           <span>{isEn ? "Add Due" : "বাকি যোগ"}</span>
@@ -136,16 +138,21 @@ export function CustomerDuesTab() {
       </div>
 
       {/* Summary Banner */}
-      <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-        <div>
-          <p className="text-xs font-medium text-amber-800">
-            {isEn ? "Total Customer Due" : "মোট বাকি পাওনা"}
-          </p>
-          <p className="mt-0.5 text-xl font-bold tracking-tight text-amber-950 tabular-nums">
-            {formatCurrency(totalReceivable, currency, lang)}
-          </p>
+      <div className="flex items-center justify-between rounded-2xl border border-[#E2E8F0] bg-white p-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFFBEB] text-[#D97706]">
+            <BookUser className="h-4 w-4" strokeWidth={1.85} />
+          </span>
+          <div>
+            <p className="text-xs font-medium text-[#64748B]">
+              {isEn ? "Total Customer Due" : "মোট বাকি পাওনা"}
+            </p>
+            <p className="mt-0.5 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {formatCurrency(totalReceivable, currency, lang)}
+            </p>
+          </div>
         </div>
-        <span className="rounded-full border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 tabular-nums">
+        <span className="rounded-full border border-amber-200/70 bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-semibold text-[#D97706] tabular-nums">
           {formatNumberLocale(customerDues.length, lang)}{" "}
           {isEn ? "total" : "জন মোট"}
         </span>
@@ -163,32 +170,35 @@ export function CustomerDuesTab() {
                 ? "Search customer name or phone..."
                 : "ক্রেতার নাম বা ফোন নম্বর খুঁজুন..."
             }
-            className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#059669] focus:outline-none"
+            className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-white pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#059669] focus:outline-none focus:ring-2 focus:ring-emerald-500/10"
           />
         </div>
       )}
 
       {customerDues.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center">
-          <p className="text-sm font-medium text-slate-700">
-            {isEn ? "No data added yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-10 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#FFFBEB] text-[#D97706]">
+            <BookUser className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            {isEn ? "No due records yet" : "এখনো কোনো ডেটা যোগ করা হয়নি"}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#64748B]">
             {isEn
-              ? "Add customer credit balances to collect payments and send WhatsApp reminders."
+              ? "Add customer credit balances to record payments and send polite WhatsApp reminders."
               : "বাকিতে ওষুধ বিক্রি করলে ক্রেতার নাম ও পরিমাণ লিখে রাখুন।"}
           </p>
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" />
             <span>{isEn ? "Add Customer Due" : "বাকি যোগ করুন"}</span>
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {filteredDues.map((item) => {
             const isPaid = item.totalDue <= 0;
             const waUrl =
@@ -207,38 +217,40 @@ export function CustomerDuesTab() {
             return (
               <article
                 key={item.id}
-                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                className="rounded-2xl border border-[#E2E8F0] bg-white p-4 transition-colors hover:border-slate-300"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="truncate text-sm font-semibold text-slate-900">
+                      <h4 className="truncate text-[15px] font-semibold tracking-tight text-slate-900">
                         {item.customerName}
                       </h4>
                       {isPaid && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[#059669]">
+                        <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-200/70 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold text-[#059669]">
                           <CheckCircle2 className="h-3 w-3" />
                           {isEn ? "Paid" : "পরিশোধিত"}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                    <p className="mt-0.5 truncate text-xs text-[#64748B] tabular-nums">
                       {item.phone || (isEn ? "No phone" : "ফোন নেই")} •{" "}
                       {formatDisplayDate(item.updatedAt.slice(0, 10), lang)}
                     </p>
                     {item.note && (
-                      <p className="mt-1 text-xs text-slate-600">{item.note}</p>
+                      <p className="mt-1 truncate text-xs text-[#64748B]">
+                        {item.note}
+                      </p>
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-start gap-2">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <div className="text-right">
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="block text-[10px] font-medium text-[#64748B]">
                         {isEn ? "Due" : "বাকি"}
                       </span>
                       <strong
-                        className={`text-sm font-bold tabular-nums ${
-                          isPaid ? "text-[#059669]" : "text-amber-700"
+                        className={`text-[15px] font-bold tabular-nums ${
+                          isPaid ? "text-[#059669]" : "text-[#D97706]"
                         }`}
                       >
                         {formatCurrency(item.totalDue, currency, lang)}
@@ -248,26 +260,26 @@ export function CustomerDuesTab() {
                       type="button"
                       onClick={() => void deleteCustomerDue(item.id)}
                       aria-label={isEn ? "Delete due" : "বাকি মুছুন"}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </button>
                   </div>
                 </div>
 
                 {!isPaid && (
-                  <div className="mt-3 flex items-center gap-2 border-t border-[#E2E8F0] pt-3">
+                  <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                     <button
                       type="button"
                       onClick={() => {
                         setPayTarget(item);
                         setPaymentAmount("");
                       }}
-                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#059669] px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98]"
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 active:scale-[0.98]"
                     >
-                      <Banknote className="h-3.5 w-3.5" />
+                      <Banknote className="h-3.5 w-3.5 text-[#059669]" />
                       <span>
-                        {isEn ? "Record Payment" : "পেমেন্ট জমা দিন"}
+                        {isEn ? "Record Payment" : "পেমেন্ট জমা নিন"}
                       </span>
                     </button>
 
@@ -276,16 +288,17 @@ export function CustomerDuesTab() {
                         href={waUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-[#059669] transition hover:bg-[#059669] hover:text-white"
+                        aria-label={isEn ? "Send WhatsApp Reminder" : "WhatsApp রিমাইন্ডার"}
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-95"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <MessageCircle className="h-3.5 w-3.5" strokeWidth={2} />
                         <span>{isEn ? "Remind" : "তাগাদা"}</span>
                       </a>
                     ) : (
                       <button
                         type="button"
                         disabled
-                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-slate-50 px-3 text-xs font-semibold text-slate-300"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-slate-300"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         <span>{isEn ? "No Phone" : "নম্বর নেই"}</span>
@@ -299,7 +312,7 @@ export function CustomerDuesTab() {
         </div>
       )}
 
-      {/* Add Due Modal */}
+      {/* Add Due Bottom Sheet */}
       <BottomSheetModal
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -323,14 +336,14 @@ export function CustomerDuesTab() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                {isEn ? "Phone (for WhatsApp)" : "মোবাইল নম্বর (ঐচ্ছিক)"}
+                {isEn ? "Phone (WhatsApp)" : "মোবাইল নম্বর (ঐচ্ছিক)"}
               </label>
               <input
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="017XXXXXXXX"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -346,7 +359,7 @@ export function CustomerDuesTab() {
                 value={totalDue}
                 onChange={(e) => setTotalDue(e.target.value)}
                 placeholder="500"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -380,7 +393,7 @@ export function CustomerDuesTab() {
         </form>
       </BottomSheetModal>
 
-      {/* Partial / Full Payment Modal */}
+      {/* Partial / Full Payment Bottom Sheet */}
       <BottomSheetModal
         open={Boolean(payTarget)}
         onClose={() => setPayTarget(null)}
@@ -392,9 +405,9 @@ export function CustomerDuesTab() {
               <p className="font-semibold text-slate-900">
                 {payTarget.customerName}
               </p>
-              <p className="mt-1 text-slate-600 tabular-nums">
+              <p className="mt-1 text-[#64748B] tabular-nums">
                 {isEn ? "Current Due:" : "বর্তমান বাকি:"}{" "}
-                <strong className="text-amber-700">
+                <strong className="text-[#D97706]">
                   {formatCurrency(payTarget.totalDue, currency, lang)}
                 </strong>
               </p>
@@ -424,7 +437,7 @@ export function CustomerDuesTab() {
                 value={paymentAmount}
                 onChange={(e) => setPaymentAmount(e.target.value)}
                 placeholder={String(payTarget.totalDue)}
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
