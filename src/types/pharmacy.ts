@@ -58,3 +58,20 @@ export interface PharmacyData {
   patients: Patient[];
   cashbook: CashbookEntry[];
 }
+
+export type PaymentPlanName = "monthly" | "yearly";
+export type PaymentMethod = "bKash" | "Nagad" | "UPI" | "Bank";
+export type PaymentStatus = "pending" | "approved" | "rejected";
+
+export interface PaymentRequest {
+  id: string;
+  shopId: string;
+  planName: PaymentPlanName;
+  amount: number;
+  currency: string;
+  method: PaymentMethod;
+  senderNumber: string;
+  trxId: string;
+  status: PaymentStatus;
+  createdAt: string;
+}

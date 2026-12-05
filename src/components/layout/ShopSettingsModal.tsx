@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { CreditCard, LogOut } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
+import { formatBanglaDate } from "@/lib/dates";
 import type { CurrencySymbol, WhatsAppCountryCode } from "@/types/pharmacy";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
 
@@ -131,6 +133,27 @@ export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
         >
           {saving ? "সংরক্ষণ হচ্ছে..." : "সেটিংস সংরক্ষণ করুন"}
         </button>
+
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-slate-600">
+              সাবস্ক্রিপশন মেয়াদ:
+            </span>
+            <span className="font-semibold text-slate-900 tabular-nums">
+              {shop?.subscriptionEnd
+                ? formatBanglaDate(shop.subscriptionEnd)
+                : "—"}
+            </span>
+          </div>
+          <Link
+            href="/payment"
+            onClick={onClose}
+            className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-white border border-emerald-300 text-xs font-semibold text-[#059669] transition hover:bg-emerald-50"
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            <span>রিনিউ / পেমেন্ট করুন</span>
+          </Link>
+        </div>
 
         <div className="border-t border-[#E2E8F0] pt-3">
           <button

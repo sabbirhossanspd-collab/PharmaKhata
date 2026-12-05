@@ -138,6 +138,53 @@ export type Database = {
           },
         ];
       };
+      payment_requests: {
+        Row: {
+          amount: number;
+          created_at: string;
+          currency: string;
+          id: string;
+          method: string;
+          plan_name: string;
+          sender_number: string;
+          shop_id: string;
+          status: string;
+          trx_id: string;
+        };
+        Insert: {
+          amount: number;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          method: string;
+          plan_name: string;
+          sender_number: string;
+          shop_id: string;
+          status?: string;
+          trx_id: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          method?: string;
+          plan_name?: string;
+          sender_number?: string;
+          shop_id?: string;
+          status?: string;
+          trx_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payment_requests_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;

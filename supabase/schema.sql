@@ -102,6 +102,26 @@ create index if not exists idx_site_visits_created_at
 create index if not exists idx_site_visits_session_path
   on public.site_visits (session_id, page_path);
 
+-- 8. PAYMENT REQUESTS TABLE (Manual Subscription Renewal Verification)
+create table if not exists public.payment_requests (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  plan_name text not null check (plan_name in ('monthly', 'yearly')),
+  amount numeric(12, 2) not null check (amount > 0),
+  currency text not null default '৳' check (char_length(trim(currency)) between 1 and 8),
+  method text not null check (method in ('bKash', 'Nagad', 'UPI', 'Bank')),
+  sender_number text not null check (char_length(trim(sender_number)) >= 3),
+  trx_id text not null check (char_length(trim(trx_id)) >= 3),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_payment_requests_shop_created
+  on public.payment_requests (shop_id, created_at desc);
+
+create index if not exists idx_payment_requests_status_created
+  on public.payment_requests (status, created_at desc);
+
 -- ============================================================================
 -- TRIGGERS
 -- ============================================================================
@@ -208,6 +228,7 @@ alter table public.patients enable row level security;
 alter table public.cashbook enable row level security;
 alter table public.reviews enable row level security;
 alter table public.site_visits enable row level security;
+alter table public.payment_requests enable row level security;
 
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.shops to authenticated;
@@ -218,6 +239,7 @@ grant select, insert on public.reviews to anon, authenticated;
 grant update, delete on public.reviews to authenticated;
 grant insert on public.site_visits to anon, authenticated;
 grant select on public.site_visits to authenticated;
+grant select, insert, update on public.payment_requests to authenticated;
 
 -- PROFILES POLICIES (self-scoped only; never queries other tables -> non-recursive)
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -512,6 +534,54 @@ create policy "reviews_delete_super_admin"
   on public.reviews for delete
   to authenticated
   using (
+    (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'super_admin'
+    )
+  );
+
+-- PAYMENT REQUESTS POLICIES (owners insert/view own; super_admin views & updates all)
+drop policy if exists "payment_requests_select_own_or_admin" on public.payment_requests;
+create policy "payment_requests_select_own_or_admin"
+  on public.payment_requests for select
+  to authenticated
+  using (
+    exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+    or (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'super_admin'
+    )
+  );
+
+drop policy if exists "payment_requests_insert_own" on public.payment_requests;
+create policy "payment_requests_insert_own"
+  on public.payment_requests for insert
+  to authenticated
+  with check (
+    status = 'pending'
+    and exists (
+      select 1 from public.shops s
+      where s.id = shop_id and s.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "payment_requests_update_super_admin" on public.payment_requests;
+create policy "payment_requests_update_super_admin"
+  on public.payment_requests for update
+  to authenticated
+  using (
+    (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'super_admin'
+    )
+  )
+  with check (
     (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
     or exists (
       select 1 from public.profiles p

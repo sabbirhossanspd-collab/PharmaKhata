@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarPlus,
+  CreditCard,
   KeyRound,
   LogOut,
   MessageCircle,
@@ -12,6 +13,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Store,
   Trash2,
 } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
@@ -19,6 +21,7 @@ import { AddShopModal } from "@/components/admin/AddShopModal";
 import { EditShopModal } from "@/components/admin/EditShopModal";
 import { DeleteShopModal } from "@/components/admin/DeleteShopModal";
 import { ResetPasswordModal } from "@/components/admin/ResetPasswordModal";
+import { PaymentRequestsPanel } from "@/components/admin/PaymentRequestsPanel";
 import {
   AdminAnalytics,
   type SiteVisitRow,
@@ -31,10 +34,12 @@ import {
   toLocalISODate,
 } from "@/lib/dates";
 import { buildPaymentReminderUrl, formatNumberBN } from "@/lib/format";
+import { getPlanDurationDays, mapPaymentRequestRow } from "@/lib/payments";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { Shop } from "@/types/pharmacy";
+import type { PaymentRequest, Shop } from "@/types/pharmacy";
 
 type GateState = "loading" | "unauthenticated" | "forbidden" | "ready" | "error";
+type AdminTab = "shops" | "payments";
 
 /**
  * Super Admin panel gated strictly to role === 'super_admin' (profiles.role or app_metadata.role).
@@ -46,6 +51,10 @@ export function AdminDashboard() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [ownerEmails, setOwnerEmails] = useState<Record<string, string>>({});
   const [visits, setVisits] = useState<SiteVisitRow[]>([]);
+  const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);
+  const [paymentLoadError, setPaymentLoadError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<AdminTab>("shops");
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [todayISO, setTodayISO] = useState<string>("");
   const [query, setQuery] = useState("");
 
@@ -92,7 +101,7 @@ export function AdminDashboard() {
         return;
       }
 
-      const [shopsRes, visitsRes, emailsRes] = await Promise.all([
+      const [shopsRes, visitsRes, emailsRes, paymentsRes] = await Promise.all([
         supabase
           .from("shops")
           .select("*")
@@ -106,6 +115,11 @@ export function AdminDashboard() {
           "admin-owner-ops",
           { body: { action: "list_emails" } }
         ),
+        supabase
+          .from("payment_requests")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(200),
       ]);
 
       if (shopsRes.error) throw shopsRes.error;
@@ -115,6 +129,13 @@ export function AdminDashboard() {
       setVisits(visitsRes.data ?? []);
       if (emailsRes.data?.emails) {
         setOwnerEmails(emailsRes.data.emails);
+      }
+      if (paymentsRes.error) {
+        setPaymentLoadError(paymentsRes.error.message);
+        setPaymentRequests([]);
+      } else {
+        setPaymentLoadError(null);
+        setPaymentRequests((paymentsRes.data ?? []).map(mapPaymentRequestRow));
       }
       setGate("ready");
     } catch (err) {
@@ -233,6 +254,101 @@ export function AdminDashboard() {
     await supabase.auth.signOut();
     setGate("unauthenticated");
   };
+
+  const handleApprovePayment = async (request: PaymentRequest) => {
+    const targetShop = shops.find((s) => s.id === request.shopId);
+    if (!targetShop) {
+      setActionError("সংশ্লিষ্ট ফার্মেসি পাওয়া যায়নি।");
+      return;
+    }
+
+    const daysToAdd = getPlanDurationDays(request.planName);
+    const baseDate =
+      targetShop.subscriptionEnd && targetShop.subscriptionEnd > todayISO
+        ? targetShop.subscriptionEnd
+        : todayISO;
+    const nextEnd = addDaysISO(baseDate, daysToAdd);
+
+    setActionError(null);
+    setBusyRequestId(request.id);
+
+    const supabase = getSupabaseBrowserClient();
+    const { data: updatedReq, error: reqErr } = await supabase
+      .from("payment_requests")
+      .update({ status: "approved" })
+      .eq("id", request.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (reqErr || !updatedReq) {
+      setBusyRequestId(null);
+      setActionError(
+        reqErr?.message || "রিকোয়েস্টটি ইতিমধ্যে প্রসেস করা হয়েছে।"
+      );
+      return;
+    }
+
+    const { error: shopErr } = await supabase
+      .from("shops")
+      .update({ is_active: true, subscription_end: nextEnd })
+      .eq("id", targetShop.id);
+
+    if (shopErr) {
+      // Revert status so admin can retry cleanly
+      await supabase
+        .from("payment_requests")
+        .update({ status: "pending" })
+        .eq("id", request.id);
+      setBusyRequestId(null);
+      setActionError(shopErr.message);
+      return;
+    }
+
+    setBusyRequestId(null);
+    setPaymentRequests((prev) =>
+      prev.map((r) => (r.id === request.id ? { ...r, status: "approved" } : r))
+    );
+    setShops((prev) =>
+      prev.map((s) =>
+        s.id === targetShop.id
+          ? { ...s, isActive: true, subscriptionEnd: nextEnd }
+          : s
+      )
+    );
+    showToast(
+      `${targetShop.shopName}-এর পেমেন্ট অ্যাপ্রুভ হয়েছে ও মেয়াদ +${formatNumberBN(daysToAdd)} দিন বাড়ানো হয়েছে।`
+    );
+  };
+
+  const handleRejectPayment = async (request: PaymentRequest) => {
+    setActionError(null);
+    setBusyRequestId(request.id);
+
+    const supabase = getSupabaseBrowserClient();
+    const { error } = await supabase
+      .from("payment_requests")
+      .update({ status: "rejected" })
+      .eq("id", request.id)
+      .eq("status", "pending");
+
+    setBusyRequestId(null);
+
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+
+    setPaymentRequests((prev) =>
+      prev.map((r) => (r.id === request.id ? { ...r, status: "rejected" } : r))
+    );
+    showToast(`TrxID ${request.trxId} রিজেক্ট করা হয়েছে।`);
+  };
+
+  const pendingPaymentsCount = useMemo(
+    () => paymentRequests.filter((r) => r.status === "pending").length,
+    [paymentRequests]
+  );
 
   const filteredShops = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -404,6 +520,57 @@ export function AdminDashboard() {
 
         <AdminAnalytics shops={shops} visits={visits} todayISO={todayISO} />
 
+        {/* Section Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("shops")}
+            className={`inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition ${
+              activeTab === "shops"
+                ? "border-[#059669] bg-[#059669] text-white shadow-xs"
+                : "border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <Store className="h-4 w-4" />
+            <span>ফার্মেসি তালিকা ({formatNumberBN(shops.length)})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("payments")}
+            className={`inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition ${
+              activeTab === "payments"
+                ? "border-[#059669] bg-[#059669] text-white shadow-xs"
+                : "border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <CreditCard className="h-4 w-4" />
+            <span>পেমেন্ট রিকোয়েস্ট</span>
+            {pendingPaymentsCount > 0 && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                  activeTab === "payments"
+                    ? "bg-white text-[#059669]"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {formatNumberBN(pendingPaymentsCount)}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeTab === "payments" ? (
+          <PaymentRequestsPanel
+            requests={paymentRequests}
+            shops={shops}
+            ownerEmails={ownerEmails}
+            busyRequestId={busyRequestId}
+            loadError={paymentLoadError}
+            onApprove={handleApprovePayment}
+            onReject={handleRejectPayment}
+          />
+        ) : (
         <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex flex-col gap-3 border-b border-[#E2E8F0] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div>
@@ -774,6 +941,7 @@ export function AdminDashboard() {
             </>
           )}
         </section>
+        )}
       </main>
 
       <AddShopModal

@@ -22,6 +22,7 @@ function AppShellContent() {
     errorMessage,
     mutationError,
     clearMutationError,
+    todayISO,
     shop,
     signOut,
     refreshData,
@@ -91,8 +92,21 @@ function AppShellContent() {
     );
   }
 
-  if (shop && !shop.isActive) {
-    return <SubscriptionLockScreen shop={shop} onSignOut={signOut} />;
+  const isExpired = Boolean(
+    shop &&
+      todayISO &&
+      shop.subscriptionEnd &&
+      shop.subscriptionEnd < todayISO
+  );
+
+  if (shop && (!shop.isActive || isExpired)) {
+    return (
+      <SubscriptionLockScreen
+        shop={shop}
+        isExpired={isExpired}
+        onSignOut={signOut}
+      />
+    );
   }
 
   const renderView = (): ReactNode => {
