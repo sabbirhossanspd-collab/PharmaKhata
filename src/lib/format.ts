@@ -1,7 +1,7 @@
 import type { CurrencySymbol, WhatsAppCountryCode } from "@/types/pharmacy";
 
 /**
- * Bangla number, dynamic currency formatting, and WhatsApp refill link helpers.
+ * Bangla number, dynamic currency formatting, and WhatsApp link helpers.
  */
 
 export function formatNumberBN(value: number): string {
@@ -14,7 +14,7 @@ export function formatCurrency(
   amount: number,
   currency: CurrencySymbol = "৳"
 ): string {
-  const locale = currency === "₹" ? "en-IN" : "bn-BD";
+  const locale = currency === "৳" ? "bn-BD" : "en-IN";
   const absFormatted = new Intl.NumberFormat(locale, {
     maximumFractionDigits: 2,
   }).format(Math.abs(amount));
@@ -32,25 +32,37 @@ export function formatInternationalWhatsAppNumber(
   phone: string,
   countryCode: WhatsAppCountryCode = "88"
 ): string {
-  const digits = normalizePhoneDigits(phone);
-  if (!digits) return "";
+  const rawDigits = normalizePhoneDigits(phone);
+  if (!rawDigits) return "";
 
-  if (digits.startsWith(countryCode) && digits.length >= 12) {
-    return digits;
+  const cleanCode = normalizePhoneDigits(countryCode) || "880";
+  const canonicalCode = cleanCode === "88" ? "880" : cleanCode;
+
+  // If number already starts with the international country code, keep it cleanly.
+  if (rawDigits.startsWith(canonicalCode) && rawDigits.length > canonicalCode.length + 6) {
+    return rawDigits;
   }
 
-  if (countryCode === "88") {
-    return digits.startsWith("0") ? `88${digits}` : `880${digits}`;
-  }
-
-  // India (91): strip any leading zero from 10-digit local numbers
-  return `91${digits.replace(/^0+/, "")}`;
+  // Strip any leading 0 (e.g. 01712345678 -> 1712345678) and prepend canonical code (e.g. 880).
+  const localDigits = rawDigits.replace(/^0+/, "");
+  return `${canonicalCode}${localDigits}`;
 }
 
 export const ADMIN_WHATSAPP_NUMBER = "8801352151774";
 
 export function buildAdminWhatsAppUrl(message: string): string {
   return `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildPaymentReminderUrl(
+  shopName: string,
+  phone: string,
+  countryCode: WhatsAppCountryCode,
+  formattedExpiryDate: string
+): string {
+  const international = formatInternationalWhatsAppNumber(phone, countryCode);
+  const message = `আসসালামু আলাইকুম, PharmaKhata থেকে বলছি। আপনার "${shopName}" ফার্মেসির সাবস্ক্রিপশন মেয়াদ (${formattedExpiryDate}) শেষের দিকে / নবায়ন প্রয়োজন। নিরবচ্ছিন্ন সেবা চালু রাখতে অনুগ্রহ করে পেমেন্ট সম্পন্ন করুন। ধন্যবাদ।`;
+  return `https://wa.me/${international}?text=${encodeURIComponent(message)}`;
 }
 
 export function buildWhatsAppRefillUrl(

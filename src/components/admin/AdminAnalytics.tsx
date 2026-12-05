@@ -263,15 +263,15 @@ export function AdminAnalytics({
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-7 items-end gap-2 sm:gap-4">
+        <div className="mt-6 grid grid-cols-7 items-end gap-2 pt-6 sm:gap-4">
           {analytics.last7Days.map((day) => {
             const visitorHeight = Math.max(
               day.visitors > 0 ? 12 : 4,
-              Math.round((day.visitors / analytics.maxTrendValue) * 112)
+              Math.round((day.visitors / analytics.maxTrendValue) * 100)
             );
             const signupHeight = Math.max(
               day.signups > 0 ? 12 : 4,
-              Math.round((day.signups / analytics.maxTrendValue) * 112)
+              Math.round((day.signups / analytics.maxTrendValue) * 100)
             );
 
             return (
@@ -279,7 +279,7 @@ export function AdminAnalytics({
                 key={day.date}
                 className="flex flex-col items-center gap-2 text-center"
               >
-                <div className="flex h-32 w-full items-end justify-center gap-1 sm:gap-1.5">
+                <div className="flex h-36 w-full items-end justify-center gap-1 pt-4 sm:gap-1.5">
                   <div className="flex flex-col items-center gap-1">
                     <span className="text-[10px] font-semibold text-[#059669] tabular-nums">
                       {formatNumberBN(day.visitors)}

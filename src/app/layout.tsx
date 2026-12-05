@@ -17,7 +17,10 @@ const anekBangla = Anek_Bangla({
 });
 
 export const metadata: Metadata = {
-  title: "রহমান ফার্মেসি | PharmaKhata",
+  title: {
+    default: "PharmaKhata",
+    template: "%s | PharmaKhata",
+  },
   description:
     "স্থানীয় ফার্মেসির ওষুধ, রোগী ও হিসাব ব্যবস্থাপনার সহজ মোবাইল ওয়েব অ্যাপ।",
   applicationName: "PharmaKhata",

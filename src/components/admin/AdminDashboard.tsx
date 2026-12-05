@@ -4,14 +4,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarPlus,
+  KeyRound,
   LogOut,
+  MessageCircle,
+  Pencil,
   Plus,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
 import { AddShopModal } from "@/components/admin/AddShopModal";
+import { EditShopModal } from "@/components/admin/EditShopModal";
+import { DeleteShopModal } from "@/components/admin/DeleteShopModal";
+import { ResetPasswordModal } from "@/components/admin/ResetPasswordModal";
 import {
   AdminAnalytics,
   type SiteVisitRow,
@@ -23,7 +30,7 @@ import {
   formatBanglaDate,
   toLocalISODate,
 } from "@/lib/dates";
-import { formatNumberBN } from "@/lib/format";
+import { buildPaymentReminderUrl, formatNumberBN } from "@/lib/format";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Shop } from "@/types/pharmacy";
 
@@ -37,10 +44,16 @@ export function AdminDashboard() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string>("");
   const [shops, setShops] = useState<Shop[]>([]);
+  const [ownerEmails, setOwnerEmails] = useState<Record<string, string>>({});
   const [visits, setVisits] = useState<SiteVisitRow[]>([]);
   const [todayISO, setTodayISO] = useState<string>("");
   const [query, setQuery] = useState("");
-  const [modalOpen, setModalOpen] = useState(false);
+
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editingShop, setEditingShop] = useState<Shop | null>(null);
+  const [deletingShop, setDeletingShop] = useState<Shop | null>(null);
+  const [resettingShop, setResettingShop] = useState<Shop | null>(null);
+
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyShopId, setBusyShopId] = useState<string | null>(null);
@@ -79,7 +92,7 @@ export function AdminDashboard() {
         return;
       }
 
-      const [shopsRes, visitsRes] = await Promise.all([
+      const [shopsRes, visitsRes, emailsRes] = await Promise.all([
         supabase
           .from("shops")
           .select("*")
@@ -89,6 +102,10 @@ export function AdminDashboard() {
           .select("*")
           .order("created_at", { ascending: false })
           .limit(5000),
+        supabase.functions.invoke<{ emails?: Record<string, string> }>(
+          "admin-owner-ops",
+          { body: { action: "list_emails" } }
+        ),
       ]);
 
       if (shopsRes.error) throw shopsRes.error;
@@ -96,6 +113,9 @@ export function AdminDashboard() {
 
       setShops((shopsRes.data ?? []).map(mapShopRow));
       setVisits(visitsRes.data ?? []);
+      if (emailsRes.data?.emails) {
+        setOwnerEmails(emailsRes.data.emails);
+      }
       setGate("ready");
     } catch (err) {
       setErrorMsg(
@@ -134,7 +154,7 @@ export function AdminDashboard() {
     setToastMsg(message);
     setTimeout(() => {
       setToastMsg((prev) => (prev === message ? null : prev));
-    }, 3000);
+    }, 3500);
   };
 
   const handleToggleActive = async (shop: Shop) => {
@@ -217,21 +237,24 @@ export function AdminDashboard() {
   const filteredShops = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
-      ? shops.filter(
-          (s) =>
+      ? shops.filter((s) => {
+          const email = (ownerEmails[s.ownerId] || "").toLowerCase();
+          return (
             s.shopName.toLowerCase().includes(q) ||
-            (s.phone || "").toLowerCase().includes(q)
-        )
+            (s.phone || "").toLowerCase().includes(q) ||
+            email.includes(q)
+          );
+        })
       : shops;
-  }, [shops, query]);
+  }, [shops, ownerEmails, query]);
 
   if (gate === "loading") {
     return (
       <div className="min-h-screen bg-[#F8FAFC] p-6">
         <div className="mx-auto max-w-6xl space-y-5">
           <div className="h-14 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {[0, 1, 2].map((i) => (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
                 className="h-24 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white"
@@ -340,7 +363,7 @@ export function AdminDashboard() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={() => setAddModalOpen(true)}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
             >
               <Plus className="h-4 w-4" strokeWidth={2.2} />
@@ -398,7 +421,7 @@ export function AdminDashboard() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="দোকানের নাম বা ফোন খুঁজুন..."
+                placeholder="দোকান, ফোন বা ইমেইল খুঁজুন..."
                 className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
@@ -410,6 +433,7 @@ export function AdminDashboard() {
             </div>
           ) : (
             <>
+              {/* Desktop Table */}
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-500">
@@ -428,6 +452,18 @@ export function AdminDashboard() {
                         todayISO
                       );
                       const isBusy = busyShopId === shop.id;
+                      const ownerEmail = ownerEmails[shop.ownerId];
+                      const formattedExpiry = formatBanglaDate(
+                        shop.subscriptionEnd
+                      );
+                      const reminderUrl = shop.phone
+                        ? buildPaymentReminderUrl(
+                            shop.shopName,
+                            shop.phone,
+                            shop.countryCode,
+                            formattedExpiry
+                          )
+                        : null;
 
                       return (
                         <tr
@@ -443,15 +479,18 @@ export function AdminDashboard() {
                                 {shop.currencySymbol}
                               </span>
                             </div>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {ownerEmail || "ইমেইল লোড হচ্ছে বা পাওয়া যায়নি"}
+                            </p>
                           </td>
 
                           <td className="px-4 py-4 text-xs font-medium text-slate-700 tabular-nums">
-                            {shop.phone || "—"}
+                            {shop.phone ? `+${shop.countryCode} ${shop.phone}` : "—"}
                           </td>
 
                           <td className="px-4 py-4">
                             <p className="text-xs font-medium text-slate-800 tabular-nums">
-                              {formatBanglaDate(shop.subscriptionEnd)}
+                              {formattedExpiry}
                             </p>
                             <p
                               className={`mt-0.5 text-[11px] font-medium tabular-nums ${
@@ -481,17 +520,61 @@ export function AdminDashboard() {
                           </td>
 
                           <td className="px-6 py-4">
-                            <div className="flex items-center justify-end gap-3">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {reminderUrl ? (
+                                <a
+                                  href={reminderUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="WhatsApp পেমেন্ট রিমাইন্ডার পাঠান"
+                                  aria-label={`${shop.shopName} WhatsApp রিমাইন্ডার`}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-[#059669] transition hover:bg-[#059669] hover:text-white active:scale-95"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled
+                                  title="ফোন নম্বর নেই"
+                                  aria-label="ফোন নম্বর নেই"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-slate-50 text-slate-300 cursor-not-allowed"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                title="পাসওয়ার্ড রিসেট"
+                                aria-label={`${shop.shopName} পাসওয়ার্ড রিসেট`}
+                                onClick={() => setResettingShop(shop)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 active:scale-95"
+                              >
+                                <KeyRound className="h-3.5 w-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
+                                title="এডিট করুন"
+                                aria-label={`${shop.shopName} এডিট`}
+                                onClick={() => setEditingShop(shop)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 active:scale-95"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() =>
                                   void handleExtendSubscription(shop)
                                 }
+                                title="মেয়াদ বাড়ান (+৩০ দিন)"
                                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
                               >
                                 <CalendarPlus className="h-3.5 w-3.5 text-[#059669]" />
-                                <span>মেয়াদ বাড়ান (+৩০ দিন)</span>
+                                <span>+৩০ দিন</span>
                               </button>
 
                               <button
@@ -501,7 +584,7 @@ export function AdminDashboard() {
                                 aria-label={`${shop.shopName} স্ট্যাটাস পরিবর্তন`}
                                 disabled={isBusy}
                                 onClick={() => void handleToggleActive(shop)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] disabled:opacity-50 ${
+                                className={`relative mx-1 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] disabled:opacity-50 ${
                                   shop.isActive
                                     ? "bg-[#059669]"
                                     : "bg-slate-300"
@@ -515,6 +598,16 @@ export function AdminDashboard() {
                                   }`}
                                 />
                               </button>
+
+                              <button
+                                type="button"
+                                title="মুছে ফেলুন"
+                                aria-label={`${shop.shopName} মুছে ফেলুন`}
+                                onClick={() => setDeletingShop(shop)}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 active:scale-95"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -524,25 +617,42 @@ export function AdminDashboard() {
                 </table>
               </div>
 
+              {/* Mobile Card List */}
               <div className="divide-y divide-[#E2E8F0] md:hidden">
                 {filteredShops.map((shop) => {
                   const daysLeft = diffDaysISO(shop.subscriptionEnd, todayISO);
                   const isBusy = busyShopId === shop.id;
+                  const ownerEmail = ownerEmails[shop.ownerId];
+                  const formattedExpiry = formatBanglaDate(
+                    shop.subscriptionEnd
+                  );
+                  const reminderUrl = shop.phone
+                    ? buildPaymentReminderUrl(
+                        shop.shopName,
+                        shop.phone,
+                        shop.countryCode,
+                        formattedExpiry
+                      )
+                    : null;
 
                   return (
                     <div key={shop.id} className="space-y-3 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-semibold text-slate-900">
+                            <h3 className="truncate text-sm font-semibold text-slate-900">
                               {shop.shopName}
                             </h3>
-                            <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            <span className="shrink-0 rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                               {shop.currencySymbol}
                             </span>
                           </div>
+                          <p className="mt-0.5 truncate text-xs text-slate-500">
+                            {ownerEmail || "ইমেইল পাওয়া যায়নি"}
+                          </p>
                           <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                            ফোন: {shop.phone || "—"}
+                            ফোন:{" "}
+                            {shop.phone ? `+${shop.countryCode} ${shop.phone}` : "—"}
                           </p>
                         </div>
 
@@ -559,7 +669,7 @@ export function AdminDashboard() {
 
                       <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs tabular-nums">
                         <span className="text-slate-600">
-                          মেয়াদ: {formatBanglaDate(shop.subscriptionEnd)}
+                          মেয়াদ: {formattedExpiry}
                         </span>
                         <span
                           className={`font-semibold ${
@@ -576,34 +686,86 @@ export function AdminDashboard() {
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => void handleExtendSubscription(shop)}
-                          className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] disabled:opacity-50"
-                        >
-                          <CalendarPlus className="h-3.5 w-3.5 text-[#059669]" />
-                          <span>মেয়াদ বাড়ান (+৩০ দিন)</span>
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex items-center gap-1.5">
+                          {reminderUrl ? (
+                            <a
+                              href={reminderUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${shop.shopName} WhatsApp রিমাইন্ডার`}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-[#059669]"
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              aria-label="ফোন নম্বর নেই"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-slate-50 text-slate-300"
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                            </button>
+                          )}
 
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={shop.isActive}
-                          aria-label={`${shop.shopName} স্ট্যাটাস পরিবর্তন`}
-                          disabled={isBusy}
-                          onClick={() => void handleToggleActive(shop)}
-                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
-                            shop.isActive ? "bg-[#059669]" : "bg-slate-300"
-                          }`}
-                        >
-                          <span
-                            className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-white shadow-xs transition-transform ${
-                              shop.isActive ? "translate-x-5" : "translate-x-0"
+                          <button
+                            type="button"
+                            aria-label={`${shop.shopName} পাসওয়ার্ড রিসেট`}
+                            onClick={() => setResettingShop(shop)}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-600"
+                          >
+                            <KeyRound className="h-4 w-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label={`${shop.shopName} এডিট`}
+                            onClick={() => setEditingShop(shop)}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-600"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+
+                          <button
+                            type="button"
+                            aria-label={`${shop.shopName} মুছে ফেলুন`}
+                            onClick={() => setDeletingShop(shop)}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-red-500"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleExtendSubscription(shop)}
+                            className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98] disabled:opacity-50"
+                          >
+                            <CalendarPlus className="h-3.5 w-3.5 text-[#059669]" />
+                            <span>+৩০ দিন</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={shop.isActive}
+                            aria-label={`${shop.shopName} স্ট্যাটাস পরিবর্তন`}
+                            disabled={isBusy}
+                            onClick={() => void handleToggleActive(shop)}
+                            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
+                              shop.isActive ? "bg-[#059669]" : "bg-slate-300"
                             }`}
-                          />
-                        </button>
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-white shadow-xs transition-transform ${
+                                shop.isActive ? "translate-x-5" : "translate-x-0"
+                              }`}
+                            />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -615,13 +777,53 @@ export function AdminDashboard() {
       </main>
 
       <AddShopModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onCreated={(newShop) => {
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onCreated={(newShop, email) => {
           setShops((prev) => [newShop, ...prev]);
+          setOwnerEmails((prev) => ({ ...prev, [newShop.ownerId]: email }));
           showToast(`${newShop.shopName} সফলভাবে যুক্ত হয়েছে।`);
         }}
       />
+
+      {editingShop && (
+        <EditShopModal
+          key={editingShop.id}
+          shop={editingShop}
+          open={Boolean(editingShop)}
+          onClose={() => setEditingShop(null)}
+          onUpdated={(updated) => {
+            setShops((prev) =>
+              prev.map((s) => (s.id === updated.id ? updated : s))
+            );
+            showToast(`${updated.shopName}-এর তথ্য আপডেট করা হয়েছে।`);
+          }}
+        />
+      )}
+
+      {deletingShop && (
+        <DeleteShopModal
+          key={deletingShop.id}
+          shop={deletingShop}
+          open={Boolean(deletingShop)}
+          onClose={() => setDeletingShop(null)}
+          onDeleted={(deletedId) => {
+            setShops((prev) => prev.filter((s) => s.id !== deletedId));
+            showToast(`${deletingShop.shopName} স্থায়ীভাবে মুছে ফেলা হয়েছে।`);
+          }}
+        />
+      )}
+
+      {resettingShop && (
+        <ResetPasswordModal
+          key={resettingShop.id}
+          shop={resettingShop}
+          ownerEmail={ownerEmails[resettingShop.ownerId]}
+          open={Boolean(resettingShop)}
+          onClose={() => setResettingShop(null)}
+          onSuccess={(msg) => showToast(msg)}
+        />
+      )}
     </div>
   );
 }

@@ -13,7 +13,7 @@ type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
 interface AddShopModalProps {
   open: boolean;
   onClose: () => void;
-  onCreated: (shop: Shop) => void;
+  onCreated: (shop: Shop, ownerEmail: string) => void;
 }
 
 /**
@@ -63,7 +63,7 @@ export function AddShopModal({ open, onClose, onCreated }: AddShopModalProps) {
         return;
       }
 
-      onCreated(mapShopRow(data.shop));
+      onCreated(mapShopRow(data.shop), email.trim());
       setShopName("");
       setEmail("");
       setPassword("");

@@ -1,5 +1,5 @@
-export type CurrencySymbol = "৳" | "₹";
-export type WhatsAppCountryCode = "88" | "91";
+export type CurrencySymbol = string;
+export type WhatsAppCountryCode = string;
 export type AppLanguage = "bn" | "en";
 
 export interface Profile {
