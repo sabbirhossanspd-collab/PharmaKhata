@@ -8,6 +8,7 @@ import {
   KeyRound,
   LogOut,
   MessageCircle,
+  MessageSquareQuote,
   Pencil,
   Plus,
   Search,
@@ -22,6 +23,10 @@ import { EditShopModal } from "@/components/admin/EditShopModal";
 import { DeleteShopModal } from "@/components/admin/DeleteShopModal";
 import { ResetPasswordModal } from "@/components/admin/ResetPasswordModal";
 import { PaymentRequestsPanel } from "@/components/admin/PaymentRequestsPanel";
+import {
+  ReviewsModerationPanel,
+  type AdminReviewRow,
+} from "@/components/admin/ReviewsModerationPanel";
 import {
   AdminAnalytics,
   type SiteVisitRow,
@@ -39,7 +44,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { PaymentRequest, Shop } from "@/types/pharmacy";
 
 type GateState = "loading" | "unauthenticated" | "forbidden" | "ready" | "error";
-type AdminTab = "shops" | "payments";
+type AdminTab = "shops" | "payments" | "reviews";
 
 /**
  * Super Admin panel gated strictly to role === 'super_admin' (profiles.role or app_metadata.role).
@@ -53,6 +58,8 @@ export function AdminDashboard() {
   const [visits, setVisits] = useState<SiteVisitRow[]>([]);
   const [paymentRequests, setPaymentRequests] = useState<PaymentRequest[]>([]);
   const [paymentLoadError, setPaymentLoadError] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<AdminReviewRow[]>([]);
+  const [reviewsLoadError, setReviewsLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>("shops");
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [todayISO, setTodayISO] = useState<string>("");
@@ -101,26 +108,32 @@ export function AdminDashboard() {
         return;
       }
 
-      const [shopsRes, visitsRes, emailsRes, paymentsRes] = await Promise.all([
-        supabase
-          .from("shops")
-          .select("*")
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("site_visits")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(5000),
-        supabase.functions.invoke<{ emails?: Record<string, string> }>(
-          "admin-owner-ops",
-          { body: { action: "list_emails" } }
-        ),
-        supabase
-          .from("payment_requests")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(200),
-      ]);
+      const [shopsRes, visitsRes, emailsRes, paymentsRes, reviewsRes] =
+        await Promise.all([
+          supabase
+            .from("shops")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("site_visits")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(5000),
+          supabase.functions.invoke<{ emails?: Record<string, string> }>(
+            "admin-owner-ops",
+            { body: { action: "list_emails" } }
+          ),
+          supabase
+            .from("payment_requests")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(200),
+          supabase
+            .from("reviews")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(200),
+        ]);
 
       if (shopsRes.error) throw shopsRes.error;
       if (visitsRes.error) throw visitsRes.error;
@@ -136,6 +149,13 @@ export function AdminDashboard() {
       } else {
         setPaymentLoadError(null);
         setPaymentRequests((paymentsRes.data ?? []).map(mapPaymentRequestRow));
+      }
+      if (reviewsRes.error) {
+        setReviewsLoadError(reviewsRes.error.message);
+        setReviews([]);
+      } else {
+        setReviewsLoadError(null);
+        setReviews(reviewsRes.data ?? []);
       }
       setGate("ready");
     } catch (err) {
@@ -359,6 +379,11 @@ export function AdminDashboard() {
     [paymentRequests]
   );
 
+  const pendingReviewsCount = useMemo(
+    () => reviews.filter((r) => !r.is_approved).length,
+    [reviews]
+  );
+
   const filteredShops = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
@@ -567,6 +592,30 @@ export function AdminDashboard() {
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("reviews")}
+            className={`inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition ${
+              activeTab === "reviews"
+                ? "border-[#059669] bg-[#059669] text-white shadow-xs"
+                : "border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <MessageSquareQuote className="h-4 w-4" />
+            <span>রিভিউ ম্যানেজমেন্ট</span>
+            {pendingReviewsCount > 0 && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                  activeTab === "reviews"
+                    ? "bg-white text-[#059669]"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {formatNumberBN(pendingReviewsCount)}
+              </span>
+            )}
+          </button>
         </div>
 
         {activeTab === "payments" ? (
@@ -578,6 +627,14 @@ export function AdminDashboard() {
             loadError={paymentLoadError}
             onApprove={handleApprovePayment}
             onReject={handleRejectPayment}
+          />
+        ) : activeTab === "reviews" ? (
+          <ReviewsModerationPanel
+            reviews={reviews}
+            loadError={reviewsLoadError}
+            onReviewsChange={setReviews}
+            onToast={showToast}
+            onError={setActionError}
           />
         ) : (
         <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">

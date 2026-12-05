@@ -94,16 +94,37 @@ create table if not exists public.cashbook (
 create index if not exists idx_cashbook_shop_date
   on public.cashbook (shop_id, entry_date desc);
 
--- 6. PUBLIC REVIEWS TABLE (Landing Page Testimonials)
+-- 6. PUBLIC REVIEWS TABLE (Admin-Moderated Testimonials)
 create table if not exists public.reviews (
   id uuid primary key default gen_random_uuid(),
+  shop_id uuid references public.shops(id) on delete set null,
   reviewer_name text not null check (char_length(trim(reviewer_name)) between 2 and 80),
-  pharmacy_name text not null check (char_length(trim(pharmacy_name)) between 2 and 100),
+  shop_name text not null check (char_length(trim(shop_name)) between 2 and 100),
+  location text not null default '',
   rating integer not null default 5 check (rating between 1 and 5),
   comment text not null check (char_length(trim(comment)) between 5 and 500),
-  is_approved boolean not null default true,
+  is_approved boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'reviews' and column_name = 'pharmacy_name'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'reviews' and column_name = 'shop_name'
+  ) then
+    alter table public.reviews rename column pharmacy_name to shop_name;
+  end if;
+end $$;
+
+alter table public.reviews
+  add column if not exists shop_id uuid references public.shops(id) on delete set null,
+  add column if not exists shop_name text not null default '',
+  add column if not exists location text not null default '',
+  alter column is_approved set default false;
 
 create index if not exists idx_reviews_approved_created
   on public.reviews (is_approved, created_at desc);
@@ -323,8 +344,8 @@ grant select, insert, update, delete on public.shops to authenticated;
 grant select, insert, update, delete on public.medicines to authenticated;
 grant select, insert, update, delete on public.patients to authenticated;
 grant select, insert, update, delete on public.cashbook to authenticated;
-grant select, insert on public.reviews to anon, authenticated;
-grant update, delete on public.reviews to authenticated;
+grant select on public.reviews to anon;
+grant select, insert, update, delete on public.reviews to authenticated;
 grant insert on public.site_visits to anon, authenticated;
 grant select on public.site_visits to authenticated;
 grant select, insert, update on public.payment_requests to authenticated;
@@ -560,23 +581,48 @@ create policy "cashbook_delete_own"
     )
   );
 
--- REVIEWS POLICIES (public landing page)
+-- REVIEWS POLICIES (public reads approved only; owners insert pending; super_admin full CRUD)
+revoke insert on public.reviews from anon;
+
 drop policy if exists "reviews_select_approved" on public.reviews;
-create policy "reviews_select_approved"
+drop policy if exists "reviews_select_approved_or_admin" on public.reviews;
+create policy "reviews_select_approved_or_admin"
   on public.reviews for select
   to anon, authenticated
-  using (is_approved = true);
+  using (
+    is_approved = true
+    or (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'super_admin'
+    )
+  );
 
 drop policy if exists "reviews_insert_public" on public.reviews;
-create policy "reviews_insert_public"
+drop policy if exists "reviews_insert_owner_or_admin" on public.reviews;
+create policy "reviews_insert_owner_or_admin"
   on public.reviews for insert
-  to anon, authenticated
+  to authenticated
   with check (
-    is_approved = true
-    and rating between 1 and 5
-    and char_length(trim(reviewer_name)) >= 2
-    and char_length(trim(pharmacy_name)) >= 2
-    and char_length(trim(comment)) >= 5
+    (
+      is_approved = false
+      and rating between 1 and 5
+      and char_length(trim(reviewer_name)) >= 2
+      and char_length(trim(shop_name)) >= 2
+      and char_length(trim(comment)) >= 5
+      and (
+        shop_id is null
+        or exists (
+          select 1 from public.shops s
+          where s.id = shop_id and s.owner_id = (select auth.uid())
+        )
+      )
+    )
+    or (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'super_admin'
+    )
   );
 
 drop policy if exists "reviews_update_super_admin" on public.reviews;

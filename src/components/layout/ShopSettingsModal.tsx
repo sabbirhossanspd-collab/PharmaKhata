@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CreditCard, LogOut } from "lucide-react";
+import { CheckCircle2, CreditCard, LogOut, Star } from "lucide-react";
+import { ReviewModal } from "@/components/landing/ReviewModal";
 import { usePharmacy } from "@/context/PharmacyContext";
 import { formatDisplayDate } from "@/lib/dates";
 import type {
@@ -35,6 +36,8 @@ export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
   );
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewToast, setReviewToast] = useState<string | null>(null);
 
   const isEn = language === "en";
 
@@ -64,12 +67,23 @@ export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
   };
 
   return (
+    <>
     <BottomSheetModal
       open={open}
       onClose={onClose}
       title={isEn ? "Shop Settings" : "দোকানের সেটিংস"}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {reviewToast && (
+          <div
+            role="status"
+            className="animate-tab-enter flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-3 py-2.5 text-xs font-semibold text-[#059669]"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{reviewToast}</span>
+          </div>
+        )}
+
         {errorMsg && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {errorMsg}
@@ -206,7 +220,18 @@ export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
           </Link>
         </div>
 
-        <div className="border-t border-[#E2E8F0] pt-3">
+        <div className="space-y-2 border-t border-[#E2E8F0] pt-3">
+          <button
+            type="button"
+            onClick={() => setReviewOpen(true)}
+            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-[#FFFBEB] text-xs font-semibold text-[#D97706] transition hover:bg-amber-100/70"
+          >
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+            <span>
+              {isEn ? "Leave a Review" : "রিভিউ দিন / Leave a Review"}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -221,5 +246,21 @@ export function ShopSettingsModal({ open, onClose }: ShopSettingsModalProps) {
         </div>
       </form>
     </BottomSheetModal>
+
+    <ReviewModal
+      open={reviewOpen}
+      onClose={() => setReviewOpen(false)}
+      shopId={shop?.id}
+      defaultShopName={shop?.shopName ?? ""}
+      lang={language}
+      onSubmitted={() => {
+        setReviewToast(
+          isEn
+            ? "Thank you! Your review will be published after verification."
+            : "ধন্যবাদ! যাচাই শেষে আপনার রিভিউ প্রকাশিত হবে"
+        );
+      }}
+    />
+    </>
   );
 }

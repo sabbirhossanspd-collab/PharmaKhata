@@ -388,29 +388,43 @@ export type Database = {
           created_at: string;
           id: string;
           is_approved: boolean;
-          pharmacy_name: string;
+          location: string;
           rating: number;
           reviewer_name: string;
+          shop_id: string | null;
+          shop_name: string;
         };
         Insert: {
           comment: string;
           created_at?: string;
           id?: string;
           is_approved?: boolean;
-          pharmacy_name: string;
+          location?: string;
           rating?: number;
           reviewer_name: string;
+          shop_id?: string | null;
+          shop_name: string;
         };
         Update: {
           comment?: string;
           created_at?: string;
           id?: string;
           is_approved?: boolean;
-          pharmacy_name?: string;
+          location?: string;
           rating?: number;
           reviewer_name?: string;
+          shop_id?: string | null;
+          shop_name?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "reviews_shop_id_fkey";
+            columns: ["shop_id"];
+            isOneToOne: false;
+            referencedRelation: "shops";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       shops: {
         Row: {
