@@ -10,6 +10,7 @@ export interface Shop {
   currency: CurrencySymbol;
   whatsappCountryCode: WhatsAppCountryCode;
   isActive: boolean;
+  subscriptionEnd: string;
 }
 
 export interface Medicine {

@@ -148,6 +148,7 @@ export type Database = {
           owner_id: string;
           owner_name: string | null;
           phone: string | null;
+          subscription_end: string;
           updated_at: string;
           whatsapp_country_code: string;
         };
@@ -160,6 +161,7 @@ export type Database = {
           owner_id: string;
           owner_name?: string | null;
           phone?: string | null;
+          subscription_end?: string;
           updated_at?: string;
           whatsapp_country_code?: string;
         };
@@ -172,6 +174,7 @@ export type Database = {
           owner_id?: string;
           owner_name?: string | null;
           phone?: string | null;
+          subscription_end?: string;
           updated_at?: string;
           whatsapp_country_code?: string;
         };

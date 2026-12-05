@@ -1,0 +1,669 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Building2,
+  CalendarPlus,
+  CheckCircle2,
+  LogOut,
+  PauseCircle,
+  Plus,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import { PharmaLogo } from "@/components/landing/PharmaLogo";
+import { AddShopModal } from "@/components/admin/AddShopModal";
+import {
+  addDaysISO,
+  diffDaysISO,
+  formatBanglaDate,
+  toLocalISODate,
+} from "@/lib/dates";
+import { formatNumberBN } from "@/lib/format";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { Database } from "@/types/database";
+import type { Shop } from "@/types/pharmacy";
+
+type ShopRow = Database["public"]["Tables"]["shops"]["Row"];
+type GateState = "loading" | "unauthenticated" | "forbidden" | "ready" | "error";
+
+function mapRow(row: ShopRow): Shop {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    name: row.name,
+    ownerName: row.owner_name ?? undefined,
+    phone: row.phone ?? undefined,
+    currency: row.currency === "₹" ? "₹" : "৳",
+    whatsappCountryCode: row.whatsapp_country_code === "91" ? "91" : "88",
+    isActive: row.is_active,
+    subscriptionEnd: row.subscription_end,
+  };
+}
+
+/**
+ * Super Admin panel gated strictly to app_metadata.role === 'super_admin'.
+ */
+export function AdminDashboard() {
+  const [gate, setGate] = useState<GateState>("loading");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [adminEmail, setAdminEmail] = useState<string>("");
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [todayISO, setTodayISO] = useState<string>("");
+  const [query, setQuery] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [busyShopId, setBusyShopId] = useState<string | null>(null);
+
+  const loadAdminData = useCallback(async () => {
+    setTodayISO(toLocalISODate(new Date()));
+
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const {
+        data: { user },
+        error: userErr,
+      } = await supabase.auth.getUser();
+
+      if (userErr || !user) {
+        setGate("unauthenticated");
+        return;
+      }
+
+      setAdminEmail(user.email || "");
+
+      if (user.app_metadata?.role !== "super_admin") {
+        setGate("forbidden");
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("shops")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      setShops((data ?? []).map(mapRow));
+      setGate("ready");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "ড্যাশবোর্ড লোড করা যায়নি।"
+      );
+      setGate("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      if (active) await loadAdminData();
+    };
+    void run();
+
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange(() => {
+        if (active) void loadAdminData();
+      });
+      return () => {
+        active = false;
+        subscription.unsubscribe();
+      };
+    } catch {
+      return () => {
+        active = false;
+      };
+    }
+  }, [loadAdminData]);
+
+  const showToast = (message: string) => {
+    setToastMsg(message);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === message ? null : prev));
+    }, 3000);
+  };
+
+  const handleToggleActive = async (shop: Shop) => {
+    const nextActive = !shop.isActive;
+    setBusyShopId(shop.id);
+    setShops((prev) =>
+      prev.map((s) => (s.id === shop.id ? { ...s, isActive: nextActive } : s))
+    );
+
+    const supabase = getSupabaseBrowserClient();
+    const { error } = await supabase
+      .from("shops")
+      .update({ is_active: nextActive })
+      .eq("id", shop.id);
+
+    setBusyShopId(null);
+
+    if (error) {
+      setShops((prev) =>
+        prev.map((s) =>
+          s.id === shop.id ? { ...s, isActive: shop.isActive } : s
+        )
+      );
+      showToast("স্ট্যাটাস আপডেট করা যায়নি।");
+      return;
+    }
+
+    showToast(
+      nextActive
+        ? `${shop.name} অ্যাক্টিভ করা হয়েছে।`
+        : `${shop.name} সাসপেন্ড করা হয়েছে।`
+    );
+  };
+
+  const handleExtendSubscription = async (shop: Shop) => {
+    const baseDate =
+      shop.subscriptionEnd && shop.subscriptionEnd > todayISO
+        ? shop.subscriptionEnd
+        : todayISO;
+    const nextEnd = addDaysISO(baseDate, 30);
+
+    setBusyShopId(shop.id);
+    setShops((prev) =>
+      prev.map((s) =>
+        s.id === shop.id ? { ...s, subscriptionEnd: nextEnd } : s
+      )
+    );
+
+    const supabase = getSupabaseBrowserClient();
+    const { error } = await supabase
+      .from("shops")
+      .update({ subscription_end: nextEnd })
+      .eq("id", shop.id);
+
+    setBusyShopId(null);
+
+    if (error) {
+      setShops((prev) =>
+        prev.map((s) =>
+          s.id === shop.id
+            ? { ...s, subscriptionEnd: shop.subscriptionEnd }
+            : s
+        )
+      );
+      showToast("মেয়াদ বাড়ানো যায়নি।");
+      return;
+    }
+
+    showToast(`${shop.name}-এর মেয়াদ +৩০ দিন বাড়ানো হয়েছে।`);
+  };
+
+  const handleSignOut = async () => {
+    const supabase = getSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    setGate("unauthenticated");
+  };
+
+  const { totalCount, activeCount, suspendedCount, filteredShops } =
+    useMemo(() => {
+      const q = query.trim().toLowerCase();
+      const total = shops.length;
+      const active = shops.filter((s) => s.isActive).length;
+      const suspended = total - active;
+
+      const filtered = q
+        ? shops.filter(
+            (s) =>
+              s.name.toLowerCase().includes(q) ||
+              (s.phone || "").toLowerCase().includes(q)
+          )
+        : shops;
+
+      return {
+        totalCount: total,
+        activeCount: active,
+        suspendedCount: suspended,
+        filteredShops: filtered,
+      };
+    }, [shops, query]);
+
+  if (gate === "loading") {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] p-6">
+        <div className="mx-auto max-w-6xl space-y-5">
+          <div className="h-14 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-24 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white"
+              />
+            ))}
+          </div>
+          <div className="h-64 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white" />
+        </div>
+      </div>
+    );
+  }
+
+  if (gate === "unauthenticated") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
+        <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 text-center shadow-sm">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-slate-900">
+            Super Admin লগইন প্রয়োজন
+          </h1>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+            অ্যাডমিন প্যানেল দেখতে হলে আপনার `super_admin` অ্যাকাউন্ট দিয়ে লগইন করুন।
+          </p>
+          <Link
+            href="/login"
+            className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700"
+          >
+            লগইন পেজে যান
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (gate === "forbidden") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-600">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-slate-900">
+            প্রবেশাধিকার সংরক্ষিত
+          </h1>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+            এই পেজটি শুধুমাত্র <strong className="text-slate-800">Super Admin</strong> ব্যবহারকারীদের জন্য। ({adminEmail})
+          </p>
+          <div className="mt-5 flex flex-col gap-2.5">
+            <Link
+              href="/app"
+              className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              ফার্মেসি অ্যাপে ফিরে যান
+            </Link>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              অন্য অ্যাকাউন্টে লগইন করুন
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (gate === "error") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
+        <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 text-center shadow-sm">
+          <h1 className="text-base font-bold text-slate-900">
+            তথ্য লোড করা যায়নি
+          </h1>
+          <p className="mt-1.5 text-xs text-slate-500">{errorMsg}</p>
+          <button
+            type="button"
+            onClick={() => void loadAdminData()}
+            className="mt-4 h-10 w-full rounded-xl bg-[#059669] text-xs font-semibold text-white"
+          >
+            আবার চেষ্টা করুন
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+      {/* Sticky Admin Header */}
+      <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <PharmaLogo href="/" />
+            <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] sm:inline-flex">
+              Super Admin
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.2} />
+              <span>নতুন ফার্মেসি</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              aria-label="লগআউট"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">লগআউট</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        {toastMsg && (
+          <div
+            role="status"
+            className="animate-tab-enter rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-[#059669]"
+          >
+            {toastMsg}
+          </div>
+        )}
+
+        {/* Top 3 KPI Cards */}
+        <section
+          aria-label="সিস্টেম সারসংক্ষেপ"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
+        >
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">
+                মোট ফার্মেসি
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+                <Building2 className="h-4 w-4" />
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {formatNumberBN(totalCount)}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">
+                অ্যাক্টিভ
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                <CheckCircle2 className="h-4 w-4" />
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-bold tracking-tight text-[#059669] tabular-nums">
+              {formatNumberBN(activeCount)}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">
+                সাসপেন্ডেড
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                <PauseCircle className="h-4 w-4" />
+              </span>
+            </div>
+            <p className="mt-3 text-2xl font-bold tracking-tight text-red-600 tabular-nums">
+              {formatNumberBN(suspendedCount)}
+            </p>
+          </div>
+        </section>
+
+        {/* Search + Pharmacy Management Table */}
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex flex-col gap-3 border-b border-[#E2E8F0] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div>
+              <h1 className="text-base font-semibold text-slate-900">
+                ফার্মেসি তালিকা ও সাবস্ক্রিপশন
+              </h1>
+              <p className="text-xs text-slate-500 tabular-nums">
+                প্রদর্শিত: {formatNumberBN(filteredShops.length)}টি দোকান
+              </p>
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="দোকানের নাম বা ফোন খুঁজুন..."
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#059669] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {filteredShops.length === 0 ? (
+            <div className="p-10 text-center text-sm text-slate-500">
+              কোনো ফার্মেসি পাওয়া যায়নি। নতুন ক্লায়েন্ট যোগ করতে &ldquo;+ নতুন ফার্মেসি&rdquo; চাপুন।
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-500">
+                    <tr>
+                      <th className="px-6 py-3.5">দোকানের নাম</th>
+                      <th className="px-4 py-3.5">মালিকের ফোন</th>
+                      <th className="px-4 py-3.5">সাবস্ক্রিপশন মেয়াদ</th>
+                      <th className="px-4 py-3.5">স্ট্যাটাস</th>
+                      <th className="px-6 py-3.5 text-right">অ্যাকশন</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0]">
+                    {filteredShops.map((shop) => {
+                      const daysLeft = diffDaysISO(
+                        shop.subscriptionEnd,
+                        todayISO
+                      );
+                      const isBusy = busyShopId === shop.id;
+
+                      return (
+                        <tr
+                          key={shop.id}
+                          className="transition hover:bg-[#F8FAFC]/70"
+                        >
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-slate-900">
+                                {shop.name}
+                              </span>
+                              <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                {shop.currency}
+                              </span>
+                            </div>
+                            {shop.ownerName && (
+                              <p className="mt-0.5 text-xs text-slate-500">
+                                {shop.ownerName}
+                              </p>
+                            )}
+                          </td>
+
+                          <td className="px-4 py-4 text-xs font-medium text-slate-700 tabular-nums">
+                            {shop.phone || "—"}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <p className="text-xs font-medium text-slate-800 tabular-nums">
+                              {formatBanglaDate(shop.subscriptionEnd)}
+                            </p>
+                            <p
+                              className={`mt-0.5 text-[11px] font-medium tabular-nums ${
+                                daysLeft < 0
+                                  ? "text-red-600"
+                                  : daysLeft <= 7
+                                    ? "text-amber-600"
+                                    : "text-slate-400"
+                              }`}
+                            >
+                              {daysLeft < 0
+                                ? `${formatNumberBN(Math.abs(daysLeft))} দিন আগে শেষ`
+                                : `${formatNumberBN(daysLeft)} দিন বাকি`}
+                            </p>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                shop.isActive
+                                  ? "border-emerald-200 bg-emerald-50 text-[#059669]"
+                                  : "border-red-200 bg-red-50 text-red-700"
+                              }`}
+                            >
+                              {shop.isActive ? "অ্যাক্টিভ" : "সাসপেন্ডেড"}
+                            </span>
+                          </td>
+
+                          <td className="px-6 py-4">
+                            <div className="flex items-center justify-end gap-3">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleExtendSubscription(shop)
+                                }
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+                              >
+                                <CalendarPlus className="h-3.5 w-3.5 text-[#059669]" />
+                                <span>মেয়াদ বাড়ান (+৩০ দিন)</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={shop.isActive}
+                                aria-label={`${shop.name} স্ট্যাটাস পরিবর্তন`}
+                                disabled={isBusy}
+                                onClick={() => void handleToggleActive(shop)}
+                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] disabled:opacity-50 ${
+                                  shop.isActive
+                                    ? "bg-[#059669]"
+                                    : "bg-slate-300"
+                                }`}
+                              >
+                                <span
+                                  className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                                    shop.isActive
+                                      ? "translate-x-5"
+                                      : "translate-x-0"
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Card List */}
+              <div className="divide-y divide-[#E2E8F0] md:hidden">
+                {filteredShops.map((shop) => {
+                  const daysLeft = diffDaysISO(shop.subscriptionEnd, todayISO);
+                  const isBusy = busyShopId === shop.id;
+
+                  return (
+                    <div key={shop.id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-semibold text-slate-900">
+                              {shop.name}
+                            </h3>
+                            <span className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                              {shop.currency}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                            ফোন: {shop.phone || "—"}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            shop.isActive
+                              ? "border-emerald-200 bg-emerald-50 text-[#059669]"
+                              : "border-red-200 bg-red-50 text-red-700"
+                          }`}
+                        >
+                          {shop.isActive ? "অ্যাক্টিভ" : "সাসপেন্ডেড"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs tabular-nums">
+                        <span className="text-slate-600">
+                          মেয়াদ: {formatBanglaDate(shop.subscriptionEnd)}
+                        </span>
+                        <span
+                          className={`font-semibold ${
+                            daysLeft < 0
+                              ? "text-red-600"
+                              : daysLeft <= 7
+                                ? "text-amber-600"
+                                : "text-slate-500"
+                          }`}
+                        >
+                          {daysLeft < 0
+                            ? `${formatNumberBN(Math.abs(daysLeft))} দিন আগে শেষ`
+                            : `${formatNumberBN(daysLeft)} দিন বাকি`}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleExtendSubscription(shop)}
+                          className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] disabled:opacity-50"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5 text-[#059669]" />
+                          <span>মেয়াদ বাড়ান (+৩০ দিন)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={shop.isActive}
+                          aria-label={`${shop.name} স্ট্যাটাস পরিবর্তন`}
+                          disabled={isBusy}
+                          onClick={() => void handleToggleActive(shop)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
+                            shop.isActive ? "bg-[#059669]" : "bg-slate-300"
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-6 w-6 rounded-full bg-white shadow-xs transition-transform ${
+                              shop.isActive ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+
+      <AddShopModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onCreated={(newShop) => {
+          setShops((prev) => [newShop, ...prev]);
+          showToast(`${newShop.name} সফলভাবে যুক্ত হয়েছে।`);
+        }}
+      />
+    </div>
+  );
+}

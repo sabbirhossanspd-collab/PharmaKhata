@@ -74,6 +74,7 @@ function mapShopRow(row: ShopRow): Shop {
     currency: row.currency === "₹" ? "₹" : "৳",
     whatsappCountryCode: row.whatsapp_country_code === "91" ? "91" : "88",
     isActive: row.is_active,
+    subscriptionEnd: row.subscription_end,
   };
 }
 
