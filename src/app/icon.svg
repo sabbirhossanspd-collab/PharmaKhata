@@ -1,22 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
-  <rect width="40" height="40" rx="10" fill="#059669" />
-  <path
-    d="M13.5 9.5H24.25L28.5 13.75V29C28.5 30.1046 27.6046 31 26.5 31H13.5C12.3954 31 11.5 30.1046 11.5 29V11.5C11.5 10.3954 12.3954 9.5 13.5 9.5Z"
-    stroke="#FFFFFF"
-    strokeWidth="2.2"
-    strokeLinejoin="round"
-  />
-  <path
-    d="M24 9.75V14H28.25"
-    stroke="#FFFFFF"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  />
-  <path
-    d="M20 17.25V25.25M16 21.25H24"
-    stroke="#FFFFFF"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-  />
+  <rect width="40" height="40" rx="10" fill="#008B55" />
+  <rect x="11.5" y="8.5" width="18.5" height="23" rx="3" fill="#FFFFFF" />
+  <rect x="7.5" y="11.5" width="5.5" height="1.8" rx="0.9" fill="#FFFFFF" stroke="#008B55" stroke-width="0.6" />
+  <rect x="7.5" y="15.2" width="5.5" height="1.8" rx="0.9" fill="#FFFFFF" stroke="#008B55" stroke-width="0.6" />
+  <rect x="7.5" y="18.9" width="5.5" height="1.8" rx="0.9" fill="#FFFFFF" stroke="#008B55" stroke-width="0.6" />
+  <rect x="7.5" y="22.6" width="5.5" height="1.8" rx="0.9" fill="#FFFFFF" stroke="#008B55" stroke-width="0.6" />
+  <rect x="7.5" y="26.3" width="5.5" height="1.8" rx="0.9" fill="#FFFFFF" stroke="#008B55" stroke-width="0.6" />
+  <rect x="19" y="14.5" width="3.2" height="10" rx="0.8" fill="#008B55" />
+  <rect x="15.6" y="17.9" width="10" height="3.2" rx="0.8" fill="#008B55" />
+  <g transform="translate(27 27) rotate(-45)">
+    <rect x="-5.8" y="-2.8" width="11.6" height="5.6" rx="2.8" fill="#FFFFFF" stroke="#008B55" stroke-width="1.2" />
+    <line x1="0" y1="-2.4" x2="0" y2="2.4" stroke="#008B55" stroke-width="1.1" />
+  </g>
 </svg>

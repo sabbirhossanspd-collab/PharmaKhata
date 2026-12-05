@@ -9,7 +9,7 @@ export function LandingNavbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E2E8F0]/90 bg-white/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-        <PharmaLogo subtitle="ফার্মেসি ম্যানেজমেন্ট" />
+        <PharmaLogo />
 
         <nav
           aria-label="প্রাথমিক নেভিগেশন"

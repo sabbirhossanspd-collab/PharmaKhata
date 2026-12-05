@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 interface PharmaKhataLogoProps {
@@ -8,9 +9,7 @@ interface PharmaKhataLogoProps {
 }
 
 /**
- * Minimalist PharmaKhata brand mark: rounded emerald square (rx="10"),
- * white ledger page outline with a subtle medical plus (+) inside,
- * paired with bold "Pharma" (#0F172A) + "Khata" (#059669) wordmark.
+ * PharmaKhata official brand icon (extracted from user's brand logo).
  */
 export function PharmaKhataIcon({
   className = "h-9 w-9",
@@ -18,40 +17,23 @@ export function PharmaKhataIcon({
   className?: string;
 }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 40 40"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect width="40" height="40" rx="10" fill="#059669" />
-      <path
-        d="M13.5 9.5H24.25L28.5 13.75V29C28.5 30.1046 27.6046 31 26.5 31H13.5C12.3954 31 11.5 30.1046 11.5 29V11.5C11.5 10.3954 12.3954 9.5 13.5 9.5Z"
-        stroke="#FFFFFF"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M24 9.75V14H28.25"
-        stroke="#FFFFFF"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M20 17.25V25.25M16 21.25H24"
-        stroke="#FFFFFF"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-    </svg>
+    <Image
+      src="/icon-192.png"
+      alt="PharmaKhata"
+      width={72}
+      height={72}
+      priority
+      className={`rounded-[9px] object-contain ${className}`}
+    />
   );
 }
 
+/**
+ * Full PharmaKhata brand lockup: official icon mark + bold "PharmaKhata" + tagline.
+ */
 export function PharmaKhataLogo({
   href = "/",
-  subtitle,
+  subtitle = "SMART PHARMACY MANAGEMENT",
   compact = false,
   className = "",
 }: PharmaKhataLogoProps) {
@@ -63,13 +45,16 @@ export function PharmaKhataLogo({
       {!compact && (
         <span className="flex flex-col">
           <span
-            className="text-[17px] font-bold leading-tight tracking-[-0.03em] text-[#0F172A]"
+            className="text-[18px] font-extrabold leading-none tracking-[-0.03em] text-[#0B1B2B]"
             style={{ fontFamily: "var(--font-inter), sans-serif" }}
           >
-            Pharma<span className="text-[#059669]">Khata</span>
+            Pharma<span className="text-[#008B55]">Khata</span>
           </span>
           {subtitle && (
-            <span className="text-[11px] font-medium leading-tight text-slate-500">
+            <span
+              className="mt-0.5 text-[8.5px] font-semibold leading-none tracking-[0.12em] text-slate-500 uppercase"
+              style={{ fontFamily: "var(--font-inter), sans-serif" }}
+            >
               {subtitle}
             </span>
           )}
