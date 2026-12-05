@@ -1,7 +1,8 @@
-const CACHE_NAME = "pharmakhata-shell-v2";
+const CACHE_NAME = "pharmakhata-shell-v3";
 const PRECACHE_URLS = [
   "/",
   "/manifest.json",
+  "/logo-icon.png",
   "/icon-192.png",
   "/icon-512.png",
   "/apple-touch-icon.png",
@@ -57,7 +58,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for static app icons and manifest.
+  // Network-first for static app icons and manifest so brand updates appear immediately.
   if (
     url.pathname === "/manifest.json" ||
     url.pathname.endsWith(".png") ||
@@ -65,16 +66,15 @@ self.addEventListener("fetch", (event) => {
     url.pathname.endsWith(".ico")
   ) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
+      fetch(request)
+        .then((response) => {
           if (response.ok) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
-        });
-      })
+        })
+        .catch(() => caches.match(request))
     );
   }
 });

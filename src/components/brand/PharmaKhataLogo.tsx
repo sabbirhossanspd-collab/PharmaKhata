@@ -18,7 +18,7 @@ export function PharmaKhataIcon({
 }) {
   return (
     <Image
-      src="/icon-192.png"
+      src="/logo-icon.png"
       alt="PharmaKhata"
       width={72}
       height={72}
