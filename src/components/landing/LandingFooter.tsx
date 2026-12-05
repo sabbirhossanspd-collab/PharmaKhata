@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
+import { buildAdminWhatsAppUrl } from "@/lib/format";
 import { PharmaLogo } from "./PharmaLogo";
 
-const WHATSAPP_CONTACT_URL = `https://wa.me/8801711458920?text=${encodeURIComponent(
+const WHATSAPP_CONTACT_URL = buildAdminWhatsAppUrl(
   "আসসালামু আলাইকুম, আমি PharmaKhata সম্পর্কে জানতে চাই।"
-)}`;
+);
 
 /**
  * Clean landing page footer with WhatsApp support CTA.

@@ -1,6 +1,7 @@
 "use client";
 
 import { Lock, LogOut, MessageCircle } from "lucide-react";
+import { buildAdminWhatsAppUrl } from "@/lib/format";
 import type { Shop } from "@/types/pharmacy";
 
 interface SubscriptionLockScreenProps {
@@ -15,9 +16,9 @@ export function SubscriptionLockScreen({
   shop,
   onSignOut,
 }: SubscriptionLockScreenProps) {
-  const supportUrl = `https://wa.me/8801711458920?text=${encodeURIComponent(
+  const supportUrl = buildAdminWhatsAppUrl(
     `আসসালামু আলাইকুম, আমার ফার্মেসি "${shop.name}" (ID: ${shop.id.slice(0, 8)}) এর সাবস্ক্রিপশন পুনরায় চালু করতে চাই।`
-  )}`;
+  );
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-md flex-col items-center justify-center bg-[#F8FAFC] px-5 py-10 sm:border-x sm:border-[#E2E8F0]">

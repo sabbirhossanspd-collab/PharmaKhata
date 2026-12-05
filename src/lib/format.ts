@@ -47,6 +47,12 @@ export function formatInternationalWhatsAppNumber(
   return `91${digits.replace(/^0+/, "")}`;
 }
 
+export const ADMIN_WHATSAPP_NUMBER = "8801352151774";
+
+export function buildAdminWhatsAppUrl(message: string): string {
+  return `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
 export function buildWhatsAppRefillUrl(
   patientName: string,
   phone: string,
