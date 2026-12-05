@@ -1,145 +1,156 @@
-import type { PharmacyData } from "@/types/pharmacy";
+import type { Database } from "@/types/database";
 import { addDaysISO, toLocalISODate } from "./dates";
 
+type MedicineInsert = Database["public"]["Tables"]["medicines"]["Insert"];
+type PatientInsert = Database["public"]["Tables"]["patients"]["Insert"];
+type CashbookInsert = Database["public"]["Tables"]["cashbook_entries"]["Insert"];
+
 /**
- * Generates realistic Bangladeshi pharmacy dummy data dynamically relative to today.
+ * Creates starter Bangladeshi pharmacy records scoped to a newly created shop_id.
  */
-export function createSeedData(todayISO: string = toLocalISODate()): PharmacyData {
+export function createStarterShopSeed(
+  shopId: string,
+  todayISO: string = toLocalISODate()
+): {
+  medicines: MedicineInsert[];
+  patients: PatientInsert[];
+  cashbook: CashbookInsert[];
+} {
   return {
     medicines: [
       {
-        id: "med-napa-extend",
+        shop_id: shopId,
         name: "Napa Extend 665mg",
         company: "Beximco Pharma",
-        purchasePrice: 18,
-        sellPrice: 24,
+        purchase_price: 18,
+        sell_price: 24,
         stock: 8,
-        expiryDate: addDaysISO(todayISO, 6),
+        expiry_date: addDaysISO(todayISO, 6),
       },
       {
-        id: "med-sergel-20",
+        shop_id: shopId,
         name: "Sergel 20mg",
         company: "Healthcare Pharma",
-        purchasePrice: 58,
-        sellPrice: 70,
+        purchase_price: 58,
+        sell_price: 70,
         stock: 24,
-        expiryDate: addDaysISO(todayISO, 11),
+        expiry_date: addDaysISO(todayISO, 11),
       },
       {
-        id: "med-comet-500",
+        shop_id: shopId,
         name: "Comet 500mg",
         company: "Square Pharma",
-        purchasePrice: 32,
-        sellPrice: 40,
+        purchase_price: 32,
+        sell_price: 40,
         stock: 7,
-        expiryDate: addDaysISO(todayISO, 19),
+        expiry_date: addDaysISO(todayISO, 19),
       },
       {
-        id: "med-bizoran-5-20",
+        shop_id: shopId,
         name: "Bizoran 5/20",
         company: "Beximco Pharma",
-        purchasePrice: 145,
-        sellPrice: 175,
+        purchase_price: 145,
+        sell_price: 175,
         stock: 16,
-        expiryDate: addDaysISO(todayISO, 24),
+        expiry_date: addDaysISO(todayISO, 24),
       },
       {
-        id: "med-insulin-lantus",
+        shop_id: shopId,
         name: "Insulin Lantus",
         company: "Sanofi",
-        purchasePrice: 980,
-        sellPrice: 1150,
+        purchase_price: 980,
+        sell_price: 1150,
         stock: 5,
-        expiryDate: addDaysISO(todayISO, 75),
+        expiry_date: addDaysISO(todayISO, 75),
       },
       {
-        id: "med-seclo-20",
+        shop_id: shopId,
         name: "Seclo 20mg",
         company: "Square Pharma",
-        purchasePrice: 48,
-        sellPrice: 60,
+        purchase_price: 48,
+        sell_price: 60,
         stock: 42,
-        expiryDate: addDaysISO(todayISO, 120),
+        expiry_date: addDaysISO(todayISO, 120),
       },
     ],
     patients: [
       {
-        id: "pat-rahim",
+        shop_id: shopId,
         name: "মো. রহিম উদ্দিন",
         phone: "01711458920",
-        medicineName: "Comet 500mg",
-        cycleDays: 30,
-        lastPurchaseDate: addDaysISO(todayISO, -30), // due today (0 days)
+        medicine_name: "Comet 500mg",
+        cycle_days: 30,
+        last_purchase_date: addDaysISO(todayISO, -30),
       },
       {
-        id: "pat-salma",
+        shop_id: shopId,
         name: "সালমা বেগম",
         phone: "01723891045",
-        medicineName: "Bizoran 5/20",
-        cycleDays: 30,
-        lastPurchaseDate: addDaysISO(todayISO, -28), // due in 2 days
+        medicine_name: "Bizoran 5/20",
+        cycle_days: 30,
+        last_purchase_date: addDaysISO(todayISO, -28),
       },
       {
-        id: "pat-karim",
+        shop_id: shopId,
         name: "করিম মিয়া",
         phone: "01756129834",
-        medicineName: "Sergel 20mg",
-        cycleDays: 15,
-        lastPurchaseDate: addDaysISO(todayISO, -16), // overdue by 1 day
+        medicine_name: "Sergel 20mg",
+        cycle_days: 15,
+        last_purchase_date: addDaysISO(todayISO, -16),
       },
       {
-        id: "pat-hamid",
+        shop_id: shopId,
         name: "আব্দুল হামিদ",
         phone: "01719347612",
-        medicineName: "Ecosprin 75mg",
-        cycleDays: 30,
-        lastPurchaseDate: addDaysISO(todayISO, -18), // 12 days left
+        medicine_name: "Ecosprin 75mg",
+        cycle_days: 30,
+        last_purchase_date: addDaysISO(todayISO, -18),
       },
       {
-        id: "pat-fatema",
+        shop_id: shopId,
         name: "ফাতেমা খাতুন",
         phone: "01732784509",
-        medicineName: "Insulin Lantus",
-        cycleDays: 30,
-        lastPurchaseDate: addDaysISO(todayISO, -10), // 20 days left
+        medicine_name: "Insulin Lantus",
+        cycle_days: 30,
+        last_purchase_date: addDaysISO(todayISO, -10),
       },
     ],
     cashbook: [
       {
-        id: "cash-day-0",
-        date: todayISO,
+        shop_id: shopId,
+        entry_date: todayISO,
         sales: 14850,
         expenses: 2400,
         due: 1350,
         note: "দৈনিক খুচরা বিক্রি ও পাইকারি বিল",
       },
       {
-        id: "cash-day-1",
-        date: addDaysISO(todayISO, -1),
+        shop_id: shopId,
+        entry_date: addDaysISO(todayISO, -1),
         sales: 16200,
         expenses: 5100,
         due: 900,
         note: "ইনসুলিন ও নিয়মিত ওষুধ স্টক ক্রয়",
       },
       {
-        id: "cash-day-2",
-        date: addDaysISO(todayISO, -2),
+        shop_id: shopId,
+        entry_date: addDaysISO(todayISO, -2),
         sales: 12400,
         expenses: 1200,
         due: 650,
         note: "বিদ্যুৎ বিল ও আনুষঙ্গিক খরচ",
       },
       {
-        id: "cash-day-3",
-        date: addDaysISO(todayISO, -3),
+        shop_id: shopId,
+        entry_date: addDaysISO(todayISO, -3),
         sales: 15900,
         expenses: 3000,
         due: 1100,
         note: "স্কয়ার ও বেক্সিমকো ডেলিভারি পেমেন্ট",
       },
       {
-        id: "cash-day-4",
-        date: addDaysISO(todayISO, -4),
+        shop_id: shopId,
+        entry_date: addDaysISO(todayISO, -4),
         sales: 11750,
         expenses: 850,
         due: 400,

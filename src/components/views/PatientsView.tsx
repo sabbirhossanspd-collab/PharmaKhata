@@ -7,7 +7,7 @@ import { formatBanglaDate } from "@/lib/dates";
 import {
   buildWhatsAppRefillUrl,
   formatNumberBN,
-  normalizeBDPhone,
+  normalizePhoneDigits,
 } from "@/lib/format";
 import { getPatientRefillStatus } from "@/lib/pharmacyStatus";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
@@ -20,14 +20,24 @@ const FILTER_OPTIONS: { id: PatientFilter; label: string }[] = [
 ];
 
 /**
- * Regular patients list with 1-click WhatsApp refill reminders and refill check-off.
+ * Regular patients list with dynamic shop WhatsApp refill reminders and refill check-off.
  */
 export function PatientsView() {
-  const { isHydrated, todayISO, patients, markPatientRefilled, addPatient } =
-    usePharmacy();
+  const {
+    isHydrated,
+    todayISO,
+    shop,
+    patients,
+    markPatientRefilled,
+    addPatient,
+  } = usePharmacy();
+
+  const shopName = shop?.name ?? "রহমান ফার্মেসি";
+  const countryCode = shop?.whatsappCountryCode ?? "88";
 
   const [filter, setFilter] = useState<PatientFilter>("due");
   const [modalOpen, setModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Add patient form state
   const [name, setName] = useState("");
@@ -37,25 +47,27 @@ export function PatientsView() {
   const [lastPurchaseDate, setLastPurchaseDate] = useState("");
 
   const openModal = () => {
-    setLastPurchaseDate(todayISO || "2026-12-03");
+    setLastPurchaseDate(todayISO || "2026-12-05");
     setModalOpen(true);
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmedName = name.trim();
     const trimmedMed = medicineName.trim();
-    const cleanPhone = normalizeBDPhone(phone);
+    const cleanPhone = normalizePhoneDigits(phone);
 
     if (!trimmedName || !trimmedMed || cleanPhone.length < 10) return;
 
-    addPatient({
+    setSubmitting(true);
+    await addPatient({
       name: trimmedName,
       phone: cleanPhone,
       medicineName: trimmedMed,
       cycleDays: Math.max(1, Math.round(Number(cycleDays) || 30)),
       lastPurchaseDate: lastPurchaseDate || todayISO,
     });
+    setSubmitting(false);
 
     setName("");
     setPhone("");
@@ -79,9 +91,9 @@ export function PatientsView() {
   if (!isHydrated) {
     return (
       <div className="space-y-3">
-        <div className="h-10 animate-pulse rounded-xl bg-white border border-[#E2E8F0]" />
-        <div className="h-32 animate-pulse rounded-2xl bg-white border border-[#E2E8F0]" />
-        <div className="h-32 animate-pulse rounded-2xl bg-white border border-[#E2E8F0]" />
+        <div className="h-10 animate-pulse rounded-xl border border-[#E2E8F0] bg-white" />
+        <div className="h-32 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white" />
+        <div className="h-32 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white" />
       </div>
     );
   }
@@ -190,7 +202,9 @@ export function PatientsView() {
                     href={buildWhatsAppRefillUrl(
                       patient.name,
                       patient.phone,
-                      patient.medicineName
+                      patient.medicineName,
+                      shopName,
+                      countryCode
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -202,11 +216,11 @@ export function PatientsView() {
 
                   <button
                     type="button"
-                    onClick={() => markPatientRefilled(patient.id)}
+                    onClick={() => void markPatientRefilled(patient.id)}
                     disabled={refilledToday}
                     className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] ${
                       refilledToday
-                        ? "border-emerald-200 bg-emerald-50 text-[#059669] cursor-default"
+                        ? "cursor-default border-emerald-200 bg-emerald-50 text-[#059669]"
                         : "border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
@@ -245,16 +259,16 @@ export function PatientsView() {
 
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              মোবাইল নম্বর (WhatsApp) *
+              মোবাইল নম্বর (WhatsApp +{countryCode}) *
             </label>
             <input
               type="tel"
               required
-              pattern="[0-9+\-\s]{11,15}"
+              pattern="[0-9+\-\s]{10,15}"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="017XXXXXXXX"
-              className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
+              placeholder={countryCode === "91" ? "98XXXXXXXX" : "017XXXXXXXX"}
+              className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -304,9 +318,10 @@ export function PatientsView() {
           <div className="pt-2">
             <button
               type="submit"
-              className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99]"
+              disabled={submitting}
+              className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
             >
-              সংরক্ষণ করুন
+              {submitting ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
             </button>
           </div>
         </form>

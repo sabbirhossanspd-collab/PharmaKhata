@@ -1,5 +1,20 @@
+export type CurrencySymbol = "৳" | "₹";
+export type WhatsAppCountryCode = "88" | "91";
+
+export interface Shop {
+  id: string;
+  ownerId: string;
+  name: string;
+  ownerName?: string;
+  phone?: string;
+  currency: CurrencySymbol;
+  whatsappCountryCode: WhatsAppCountryCode;
+  isActive: boolean;
+}
+
 export interface Medicine {
   id: string;
+  shopId: string;
   name: string;
   company?: string;
   purchasePrice: number;
@@ -10,8 +25,9 @@ export interface Medicine {
 
 export interface Patient {
   id: string;
+  shopId: string;
   name: string;
-  phone: string; // 017XXXXXXXX
+  phone: string;
   medicineName: string;
   cycleDays: number;
   lastPurchaseDate: string; // YYYY-MM-DD
@@ -19,6 +35,7 @@ export interface Patient {
 
 export interface CashbookEntry {
   id: string;
+  shopId: string;
   date: string; // YYYY-MM-DD
   sales: number;
   expenses: number;

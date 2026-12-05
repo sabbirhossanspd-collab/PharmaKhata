@@ -13,8 +13,8 @@ import { usePharmacy } from "@/context/PharmacyContext";
 import { formatBanglaDate } from "@/lib/dates";
 import {
   buildWhatsAppRefillUrl,
+  formatCurrency,
   formatNumberBN,
-  formatTaka,
 } from "@/lib/format";
 import {
   getMedicineExpiryStatus,
@@ -30,7 +30,12 @@ interface HomeViewProps {
  * Today's action dashboard with 2x2 KPIs, WhatsApp refill follow-ups, and expiry alerts.
  */
 export function HomeView({ onNavigateTab }: HomeViewProps) {
-  const { isHydrated, todayISO, medicines, patients, cashbook } = usePharmacy();
+  const { isHydrated, todayISO, shop, medicines, patients, cashbook } =
+    usePharmacy();
+
+  const currency = shop?.currency ?? "৳";
+  const shopName = shop?.name ?? "রহমান ফার্মেসি";
+  const countryCode = shop?.whatsappCountryCode ?? "88";
 
   if (!isHydrated) {
     return (
@@ -195,7 +200,7 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
           </div>
           <div className="mt-3">
             <p className="truncate text-xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {formatTaka(todaySales)}
+              {formatCurrency(todaySales, currency)}
             </p>
             <p className="mt-0.5 text-xs font-medium text-slate-600">
               আজকের বিক্রি
@@ -251,7 +256,9 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
                   href={buildWhatsAppRefillUrl(
                     patient.name,
                     patient.phone,
-                    patient.medicineName
+                    patient.medicineName,
+                    shopName,
+                    countryCode
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -284,27 +291,33 @@ export function HomeView({ onNavigateTab }: HomeViewProps) {
         </div>
 
         <div className="divide-y divide-[#E2E8F0] rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          {topExpiring.map(({ med, expiry }) => (
-            <div
-              key={med.id}
-              className="flex items-center justify-between gap-3 p-3.5"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-900">
-                  {med.name}
-                </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-500 tabular-nums">
-                  স্টক: {formatNumberBN(med.stock)} পিস • মেয়াদ:{" "}
-                  {formatBanglaDate(med.expiryDate)}
-                </p>
-              </div>
-              <span
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums ${expiry.badgeClass}`}
-              >
-                {expiry.label}
-              </span>
+          {topExpiring.length === 0 ? (
+            <div className="p-5 text-center text-xs text-slate-500">
+              এখনো কোনো ওষুধ যোগ করা হয়নি।
             </div>
-          ))}
+          ) : (
+            topExpiring.map(({ med, expiry }) => (
+              <div
+                key={med.id}
+                className="flex items-center justify-between gap-3 p-3.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {med.name}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-500 tabular-nums">
+                    স্টক: {formatNumberBN(med.stock)} পিস • মেয়াদ:{" "}
+                    {formatBanglaDate(med.expiryDate)}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums ${expiry.badgeClass}`}
+                >
+                  {expiry.label}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </section>
     </div>

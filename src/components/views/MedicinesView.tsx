@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Minus, Plus, Search } from "lucide-react";
+import { Download, Minus, Plus, Search } from "lucide-react";
 import { usePharmacy } from "@/context/PharmacyContext";
+import { downloadCSV } from "@/lib/csv";
 import { addDaysISO, formatBanglaDate } from "@/lib/dates";
-import { formatNumberBN, formatTaka } from "@/lib/format";
+import { formatCurrency, formatNumberBN } from "@/lib/format";
 import { getMedicineExpiryStatus } from "@/lib/pharmacyStatus";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal";
 
@@ -17,15 +18,24 @@ const FILTER_OPTIONS: { id: MedicineFilter; label: string }[] = [
 ];
 
 /**
- * Medicines inventory, expiry tracking, quick +/- stock controls, and Add Medicine modal.
+ * Medicines inventory, expiry tracking, quick +/- stock controls, CSV export, and Add Medicine modal.
  */
 export function MedicinesView() {
-  const { isHydrated, todayISO, medicines, adjustMedicineStock, addMedicine } =
-    usePharmacy();
+  const {
+    isHydrated,
+    todayISO,
+    shop,
+    medicines,
+    adjustMedicineStock,
+    addMedicine,
+  } = usePharmacy();
+
+  const currency = shop?.currency ?? "৳";
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MedicineFilter>("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Add medicine form state
   const [name, setName] = useState("");
@@ -36,16 +46,17 @@ export function MedicinesView() {
   const [expiryDate, setExpiryDate] = useState("");
 
   const openModal = () => {
-    setExpiryDate(addDaysISO(todayISO || "2026-12-03", 90));
+    setExpiryDate(addDaysISO(todayISO || "2026-12-05", 90));
     setModalOpen(true);
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName || !expiryDate) return;
 
-    addMedicine({
+    setSubmitting(true);
+    await addMedicine({
       name: trimmedName,
       company: company.trim() || undefined,
       purchasePrice: Math.max(0, Number(purchasePrice) || 0),
@@ -53,6 +64,7 @@ export function MedicinesView() {
       stock: Math.max(0, Math.round(Number(stock) || 0)),
       expiryDate,
     });
+    setSubmitting(false);
 
     setName("");
     setCompany("");
@@ -86,12 +98,39 @@ export function MedicinesView() {
       .sort((a, b) => a.expiry.daysLeft - b.expiry.daysLeft);
   }, [isHydrated, medicines, query, filter, todayISO]);
 
+  const handleExportCSV = () => {
+    const headers = [
+      "ওষুধের নাম",
+      "কোম্পানি",
+      `ক্রয় মূল্য (${currency})`,
+      `বিক্রয় মূল্য (${currency})`,
+      "স্টক (পিস)",
+      "মেয়াদের তারিখ",
+      "বাকি দিন",
+    ];
+
+    const rows = medicines.map((med) => {
+      const status = getMedicineExpiryStatus(med, todayISO);
+      return [
+        med.name,
+        med.company || "",
+        med.purchasePrice,
+        med.sellPrice,
+        med.stock,
+        med.expiryDate,
+        status.daysLeft,
+      ];
+    });
+
+    downloadCSV(`pharmakhata-medicines-${todayISO}.csv`, headers, rows);
+  };
+
   if (!isHydrated) {
     return (
       <div className="space-y-3">
-        <div className="h-10 animate-pulse rounded-xl bg-white border border-[#E2E8F0]" />
-        <div className="h-28 animate-pulse rounded-2xl bg-white border border-[#E2E8F0]" />
-        <div className="h-28 animate-pulse rounded-2xl bg-white border border-[#E2E8F0]" />
+        <div className="h-10 animate-pulse rounded-xl border border-[#E2E8F0] bg-white" />
+        <div className="h-28 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white" />
+        <div className="h-28 animate-pulse rounded-2xl border border-[#E2E8F0] bg-white" />
       </div>
     );
   }
@@ -99,7 +138,7 @@ export function MedicinesView() {
   return (
     <div className="space-y-4">
       {/* Header Action Row */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">
             ওষুধ ও মেয়াদ
@@ -112,7 +151,7 @@ export function MedicinesView() {
         <button
           type="button"
           onClick={openModal}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
+          className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95"
         >
           <Plus className="h-4 w-4" strokeWidth={2.2} />
           <span>নতুন ওষুধ</span>
@@ -131,25 +170,37 @@ export function MedicinesView() {
         />
       </div>
 
-      {/* Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-        {FILTER_OPTIONS.map((opt) => {
-          const active = filter === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setFilter(opt.id)}
-              className={`min-h-[36px] shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
-                active
-                  ? "border-[#059669] bg-emerald-50 text-[#059669]"
-                  : "border-[#E2E8F0] bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
+      {/* Filter Pills + CSV Export */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {FILTER_OPTIONS.map((opt) => {
+            const active = filter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setFilter(opt.id)}
+                className={`min-h-[34px] shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  active
+                    ? "border-[#059669] bg-emerald-50 text-[#059669]"
+                    : "border-[#E2E8F0] bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleExportCSV}
+          disabled={medicines.length === 0}
+          className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-40"
+        >
+          <Download className="h-3.5 w-3.5 text-[#059669]" />
+          <span>রিপোর্ট ডাউনলোড (CSV)</span>
+        </button>
       </div>
 
       {/* Medicines List */}
@@ -192,13 +243,13 @@ export function MedicinesView() {
                   <span>
                     ক্রয়:{" "}
                     <strong className="font-semibold text-slate-800">
-                      {formatTaka(med.purchasePrice)}
+                      {formatCurrency(med.purchasePrice, currency)}
                     </strong>
                   </span>
                   <span>
                     বিক্রয়:{" "}
                     <strong className="font-semibold text-[#059669]">
-                      {formatTaka(med.sellPrice)}
+                      {formatCurrency(med.sellPrice, currency)}
                     </strong>
                   </span>
                   <span className="text-slate-400">
@@ -228,7 +279,7 @@ export function MedicinesView() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => adjustMedicineStock(med.id, -1)}
+                      onClick={() => void adjustMedicineStock(med.id, -1)}
                       disabled={med.stock <= 0}
                       aria-label={`${med.name} স্টক কমান`}
                       className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:opacity-40"
@@ -237,7 +288,7 @@ export function MedicinesView() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => adjustMedicineStock(med.id, 1)}
+                      onClick={() => void adjustMedicineStock(med.id, 1)}
                       aria-label={`${med.name} স্টক বাড়ান`}
                       className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-[#059669] transition hover:bg-emerald-100 active:scale-95"
                     >
@@ -288,7 +339,7 @@ export function MedicinesView() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                ক্রয় মূল্য (৳) *
+                ক্রয় মূল্য ({currency}) *
               </label>
               <input
                 type="number"
@@ -297,14 +348,14 @@ export function MedicinesView() {
                 step="0.5"
                 value={purchasePrice}
                 onChange={(e) => setPurchasePrice(e.target.value)}
-                placeholder="৫০"
+                placeholder="50"
                 className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                বিক্রয় মূল্য (৳) *
+                বিক্রয় মূল্য ({currency}) *
               </label>
               <input
                 type="number"
@@ -313,7 +364,7 @@ export function MedicinesView() {
                 step="0.5"
                 value={sellPrice}
                 onChange={(e) => setSellPrice(e.target.value)}
-                placeholder="৬০"
+                placeholder="60"
                 className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
@@ -330,7 +381,7 @@ export function MedicinesView() {
                 min="0"
                 value={stock}
                 onChange={(e) => setStock(e.target.value)}
-                placeholder="২০"
+                placeholder="20"
                 className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
@@ -352,9 +403,10 @@ export function MedicinesView() {
           <div className="pt-2">
             <button
               type="submit"
-              className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99]"
+              disabled={submitting}
+              className="h-11 w-full rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
             >
-              সংরক্ষণ করুন
+              {submitting ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
             </button>
           </div>
         </form>

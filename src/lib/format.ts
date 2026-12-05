@@ -1,5 +1,7 @@
+import type { CurrencySymbol, WhatsAppCountryCode } from "@/types/pharmacy";
+
 /**
- * Bangla number, Taka currency, and WhatsApp refill link helpers.
+ * Bangla number, dynamic currency formatting, and WhatsApp refill link helpers.
  */
 
 export function formatNumberBN(value: number): string {
@@ -8,29 +10,51 @@ export function formatNumberBN(value: number): string {
   }).format(value);
 }
 
-export function formatTaka(amount: number): string {
-  const absFormatted = new Intl.NumberFormat("bn-BD", {
+export function formatCurrency(
+  amount: number,
+  currency: CurrencySymbol = "৳"
+): string {
+  const locale = currency === "₹" ? "en-IN" : "bn-BD";
+  const absFormatted = new Intl.NumberFormat(locale, {
     maximumFractionDigits: 2,
   }).format(Math.abs(amount));
 
-  return amount < 0 ? `-৳${absFormatted}` : `৳${absFormatted}`;
+  return amount < 0
+    ? `-${currency}${absFormatted}`
+    : `${currency}${absFormatted}`;
 }
 
-export function normalizeBDPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("880") && digits.length === 13) {
-    return digits.slice(2); // 01XXXXXXXXX
+export function normalizePhoneDigits(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+export function formatInternationalWhatsAppNumber(
+  phone: string,
+  countryCode: WhatsAppCountryCode = "88"
+): string {
+  const digits = normalizePhoneDigits(phone);
+  if (!digits) return "";
+
+  if (digits.startsWith(countryCode) && digits.length >= 12) {
+    return digits;
   }
-  return digits;
+
+  if (countryCode === "88") {
+    return digits.startsWith("0") ? `88${digits}` : `880${digits}`;
+  }
+
+  // India (91): strip any leading zero from 10-digit local numbers
+  return `91${digits.replace(/^0+/, "")}`;
 }
 
 export function buildWhatsAppRefillUrl(
   patientName: string,
   phone: string,
-  medicineName: string
+  medicineName: string,
+  shopName = "রহমান ফার্মেসি",
+  countryCode: WhatsAppCountryCode = "88"
 ): string {
-  const digits = phone.replace(/\D/g, "");
-  const international = digits.startsWith("88") ? digits : `88${digits}`;
-  const message = `আসসালামু আলাইকুম ${patientName}, রহমান ফার্মেসি থেকে বলছি। আপনার নিয়মিত ওষুধ (${medicineName}) সম্ভবত শেষের দিকে। প্রয়োজন হলে জানাবেন, আমরা রেডি করে রাখব।`;
+  const international = formatInternationalWhatsAppNumber(phone, countryCode);
+  const message = `আসসালামু আলাইকুম ${patientName}, ${shopName} থেকে বলছি। আপনার নিয়মিত ওষুধ (${medicineName}) সম্ভবত শেষের দিকে। প্রয়োজন হলে জানাবেন, আমরা রেডি করে রাখব।`;
   return `https://wa.me/${international}?text=${encodeURIComponent(message)}`;
 }

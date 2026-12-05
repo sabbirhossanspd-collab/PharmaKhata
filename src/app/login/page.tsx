@@ -1,19 +1,69 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState("");
-  const [pin, setPin] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = (event: FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    try {
+      const supabase = getSupabaseBrowserClient();
+      supabase.auth.getSession().then(({ data }) => {
+        if (active && data.session) {
+          router.replace("/app");
+        }
+      });
+    } catch {
+      // Ignore if env vars are missing during preview.
+    }
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    router.push("/app");
+    setErrorMsg(null);
+    setLoading(true);
+
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        if (error.message.toLowerCase().includes("email not confirmed")) {
+          setErrorMsg(
+            "আপনার ইমেইল এখনো ভেরিফাই করা হয়নি। ইনবক্স চেক করে ভেরিফাই করুন।"
+          );
+        } else {
+          setErrorMsg("ইমেইল বা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।");
+        }
+        return;
+      }
+
+      router.replace("/app");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "লগইন করা যায়নি। আবার চেষ্টা করুন।"
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -35,33 +85,44 @@ export default function LoginPage() {
             আপনার ফার্মেসিতে লগইন করুন
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            আপনার নিবন্ধিত মোবাইল নম্বর দিয়ে ড্যাশবোর্ডে প্রবেশ করুন।
+            আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিয়ে ড্যাশবোর্ডে প্রবেশ করুন।
           </p>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+            >
+              {errorMsg}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                মোবাইল নম্বর *
+                ইমেইল *
               </label>
               <input
-                type="tel"
+                type="email"
                 required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="017XXXXXXXX"
-                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 tabular-nums focus:border-[#059669] focus:bg-white focus:outline-none"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="pharmacy@example.com"
+                className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-700">
-                পিন বা পাসওয়ার্ড *
+                পাসওয়ার্ড *
               </label>
               <input
                 type="password"
                 required
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••"
                 className="h-11 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 text-sm text-slate-900 focus:border-[#059669] focus:bg-white focus:outline-none"
               />
@@ -69,21 +130,13 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99]"
+              disabled={loading}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#059669] text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60"
             >
-              <span>লগইন করুন</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>{loading ? "লগইন হচ্ছে..." : "লগইন করুন"}</span>
+              {!loading && <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
-
-          <div className="mt-4">
-            <Link
-              href="/app"
-              className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              ডেমো ফার্মেসিতে সরাসরি প্রবেশ করুন
-            </Link>
-          </div>
 
           <p className="mt-5 border-t border-[#E2E8F0] pt-4 text-center text-xs text-slate-500">
             নতুন ফার্মেসি?{" "}
