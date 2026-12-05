@@ -1,22 +1,22 @@
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, CreditCard } from "lucide-react";
 
 const PILOT_ITEMS = [
   "আপনার দোকানের সব ওষুধ ও মেয়াদের তারিখ এন্ট্রি সেটআপ",
-  "৩০ দিন ও ১৫ দিন আগের অটোমেটিক এক্সপায়ারি অ্যালার্ট",
-  "১-ক্লিক WhatsApp রোগী রিফিল রিমাইন্ডার",
-  "দৈনিক ক্যাশবুক ও সরাসরি WhatsApp সাপোর্ট",
+  "৩০ দিন ও ১৫ দিন আগের এক্সপায়ারি ও রিটার্ন ক্রেডিট অ্যালার্ট",
+  "১-ক্লিক WhatsApp রোগী রিফিল ও বাকি খাতা রিমাইন্ডার",
+  "শর্ট লিস্ট, সাপ্লায়ার বিল ও সরাসরি WhatsApp সাপোর্ট",
 ];
 
 const STANDARD_ITEMS = [
-  "আনলিমিটেড ওষুধ, স্টক ও মেয়াদ ট্র্যাকিং",
-  "আনলিমিটেড নিয়মিত রোগী ও WhatsApp ফলো-আপ",
-  "মাসিক ও দৈনিক বিক্রি, খরচ ও বাকি রিপোর্ট",
-  "মোবাইল PWA ইনস্টল ও সব ডিভাইস সাপোর্ট",
+  "আনলিমিটেড ওষুধ, জেনেরিক সার্চ ও ডেড স্টক ট্র্যাকিং",
+  "আনলিমিটেড নিয়মিত রোগী, বাকি খাতা ও সাপ্লায়ার বিল",
+  "দৈনিক শর্ট লিস্ট (Copy/WhatsApp) ও ক্যাশবুক CSV রিপোর্ট",
+  "মোবাইল PWA ইনস্টল ও বাংলা / English বাইলিঙ্গুয়াল সাপোর্ট",
 ];
 
 /**
- * Simple transparent Bangla pricing section with Pilot and Standard packages.
+ * Simple transparent Bangla pricing section linking directly to /register and /payment.
  */
 export function PricingSection() {
   return (
@@ -27,13 +27,13 @@ export function PricingSection() {
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#059669]">
-            প্যাকেজ ও মূল্য
+            প্যাকেজ ও মূল্য • Pricing
           </p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            সহজ ও স্বচ্ছ মাসিক প্যাকেজ
+            সহজ ও স্বচ্ছ মাসিক ও বাৎসরিক প্যাকেজ
           </h2>
           <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base">
-            আপনার ফার্মেসির ধরন অনুযায়ী শুরু করুন—কোনো লুকানো চার্জ নেই।
+            বাংলাদেশ (৳) ও ভারতের (₹) ফার্মেসির জন্য সাশ্রয়ী প্যাকেজ—কোনো লুকানো চার্জ নেই।
           </p>
         </div>
 
@@ -43,9 +43,9 @@ export function PricingSection() {
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-lg font-bold text-slate-900">
-                  পাইলট প্যাকেজ
+                  পাইলট প্যাকেজ (Pilot)
                 </h3>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669] border border-emerald-200">
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#059669]">
                   সবচেয়ে জনপ্রিয়
                 </span>
               </div>
@@ -64,7 +64,7 @@ export function PricingSection() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm font-semibold text-[#059669]">
-                  + ৳৫০০ / মাস
+                  + ৳৫০০ / মাস (বা ৳৫,০০০ / বছর)
                 </p>
               </div>
 
@@ -81,12 +81,21 @@ export function PricingSection() {
               </ul>
             </div>
 
-            <Link
-              href="/register?plan=pilot"
-              className="mt-7 inline-flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#059669] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98]"
-            >
-              পাইলট প্যাকেজ শুরু করুন
-            </Link>
+            <div className="mt-7 space-y-2">
+              <Link
+                href="/register?plan=pilot"
+                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#059669] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98]"
+              >
+                অ্যাকাউন্ট খুলুন (Start Pilot)
+              </Link>
+              <Link
+                href="/payment"
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-2 text-xs font-semibold text-[#059669] transition hover:bg-emerald-50"
+              >
+                <CreditCard className="h-3.5 w-3.5" />
+                <span>পেমেন্ট / রিনিউ করুন</span>
+              </Link>
+            </div>
           </article>
 
           {/* Standard Package */}
@@ -94,7 +103,7 @@ export function PricingSection() {
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-lg font-bold text-slate-900">
-                  স্ট্যান্ডার্ড প্যাকেজ
+                  স্ট্যান্ডার্ড প্যাকেজ (Standard)
                 </h3>
                 <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                   সেল্ফ-সার্ভিস
@@ -108,14 +117,14 @@ export function PricingSection() {
               <div className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 tabular-nums">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-2xl font-bold text-slate-900">
-                    ৳১,০০০
+                    ৳৫০০ / ₹৪৯৯
                   </span>
                   <span className="text-xs font-medium text-slate-600">
                     / মাস
                   </span>
                 </div>
                 <p className="mt-1 text-sm font-medium text-slate-600">
-                  কোনো সেটআপ চার্জ নেই (৳০)
+                  অথবা বাৎসরিক ৳৫,০০০ / ₹৪,৯৯৯ (২ মাস ফ্রি!)
                 </p>
               </div>
 
@@ -132,12 +141,21 @@ export function PricingSection() {
               </ul>
             </div>
 
-            <Link
-              href="/register?plan=standard"
-              className="mt-7 inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
-            >
-              ফ্রি শুরু করুন
-            </Link>
+            <div className="mt-7 space-y-2">
+              <Link
+                href="/register?plan=standard"
+                className="inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[#E2E8F0] bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98]"
+              >
+                ফ্রি শুরু করুন (Register)
+              </Link>
+              <Link
+                href="/payment"
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                <CreditCard className="h-3.5 w-3.5 text-[#059669]" />
+                <span>সাবস্ক্রিপশন পেমেন্ট (/payment)</span>
+              </Link>
+            </div>
           </article>
         </div>
       </div>
