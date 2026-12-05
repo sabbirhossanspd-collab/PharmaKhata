@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
 import {
   formatSupabaseAuthError,
@@ -68,6 +69,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-10">
+      <VisitTracker />
       <div className="w-full max-w-md space-y-6">
         <div className="flex items-center justify-between">
           <PharmaLogo />

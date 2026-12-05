@@ -86,6 +86,22 @@ create table if not exists public.reviews (
 create index if not exists idx_reviews_approved_created
   on public.reviews (is_approved, created_at desc);
 
+-- 7. SITE VISITS TABLE (Lightweight Analytics)
+create table if not exists public.site_visits (
+  id uuid primary key default gen_random_uuid(),
+  session_id text not null check (char_length(trim(session_id)) >= 8),
+  page_path text not null check (char_length(trim(page_path)) >= 1),
+  referrer text,
+  device_type text not null check (device_type in ('mobile', 'desktop')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_site_visits_created_at
+  on public.site_visits (created_at desc);
+
+create index if not exists idx_site_visits_session_path
+  on public.site_visits (session_id, page_path);
+
 -- ============================================================================
 -- TRIGGERS
 -- ============================================================================
@@ -191,6 +207,7 @@ alter table public.medicines enable row level security;
 alter table public.patients enable row level security;
 alter table public.cashbook enable row level security;
 alter table public.reviews enable row level security;
+alter table public.site_visits enable row level security;
 
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.shops to authenticated;
@@ -199,6 +216,8 @@ grant select, insert, update, delete on public.patients to authenticated;
 grant select, insert, update, delete on public.cashbook to authenticated;
 grant select, insert on public.reviews to anon, authenticated;
 grant update, delete on public.reviews to authenticated;
+grant insert on public.site_visits to anon, authenticated;
+grant select on public.site_visits to authenticated;
 
 -- PROFILES POLICIES (self-scoped only; never queries other tables -> non-recursive)
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -458,6 +477,29 @@ create policy "reviews_update_super_admin"
     )
   )
   with check (
+    (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'super_admin'
+    )
+  );
+
+-- SITE VISITS POLICIES (public insert once per session/path; super_admin select only)
+drop policy if exists "site_visits_insert_public" on public.site_visits;
+create policy "site_visits_insert_public"
+  on public.site_visits for insert
+  to anon, authenticated
+  with check (
+    char_length(trim(session_id)) >= 8
+    and char_length(trim(page_path)) >= 1
+    and device_type in ('mobile', 'desktop')
+  );
+
+drop policy if exists "site_visits_select_super_admin" on public.site_visits;
+create policy "site_visits_select_super_admin"
+  on public.site_visits for select
+  to authenticated
+  using (
     (select (auth.jwt() -> 'app_metadata' ->> 'role')) = 'super_admin'
     or exists (
       select 1 from public.profiles p

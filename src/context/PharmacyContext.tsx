@@ -93,6 +93,7 @@ export function mapShopRow(row: ShopRow): Shop {
     language: row.language === "en" ? "en" : "bn",
     isActive: row.is_active,
     subscriptionEnd: row.subscription_end,
+    createdAt: row.created_at,
   };
 }
 

@@ -1,3 +1,4 @@
+import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { FeaturesSection } from "@/components/landing/FeaturesSection";
@@ -7,6 +8,7 @@ import { LandingReviewsAndFooter } from "@/components/landing/LandingReviewsAndF
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+      <VisitTracker />
       <LandingNavbar />
       <main>
         <HeroSection />

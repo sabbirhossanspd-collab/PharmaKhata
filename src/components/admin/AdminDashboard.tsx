@@ -3,11 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Building2,
   CalendarPlus,
-  CheckCircle2,
   LogOut,
-  PauseCircle,
   Plus,
   Search,
   ShieldAlert,
@@ -15,6 +12,10 @@ import {
 } from "lucide-react";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
 import { AddShopModal } from "@/components/admin/AddShopModal";
+import {
+  AdminAnalytics,
+  type SiteVisitRow,
+} from "@/components/admin/AdminAnalytics";
 import { mapShopRow } from "@/context/PharmacyContext";
 import {
   addDaysISO,
@@ -36,6 +37,7 @@ export function AdminDashboard() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string>("");
   const [shops, setShops] = useState<Shop[]>([]);
+  const [visits, setVisits] = useState<SiteVisitRow[]>([]);
   const [todayISO, setTodayISO] = useState<string>("");
   const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -77,14 +79,23 @@ export function AdminDashboard() {
         return;
       }
 
-      const { data, error } = await supabase
-        .from("shops")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const [shopsRes, visitsRes] = await Promise.all([
+        supabase
+          .from("shops")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("site_visits")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(5000),
+      ]);
 
-      if (error) throw error;
+      if (shopsRes.error) throw shopsRes.error;
+      if (visitsRes.error) throw visitsRes.error;
 
-      setShops((data ?? []).map(mapShopRow));
+      setShops((shopsRes.data ?? []).map(mapShopRow));
+      setVisits(visitsRes.data ?? []);
       setGate("ready");
     } catch (err) {
       setErrorMsg(
@@ -203,28 +214,16 @@ export function AdminDashboard() {
     setGate("unauthenticated");
   };
 
-  const { totalCount, activeCount, suspendedCount, filteredShops } =
-    useMemo(() => {
-      const q = query.trim().toLowerCase();
-      const total = shops.length;
-      const active = shops.filter((s) => s.isActive).length;
-      const suspended = total - active;
-
-      const filtered = q
-        ? shops.filter(
-            (s) =>
-              s.shopName.toLowerCase().includes(q) ||
-              (s.phone || "").toLowerCase().includes(q)
-          )
-        : shops;
-
-      return {
-        totalCount: total,
-        activeCount: active,
-        suspendedCount: suspended,
-        filteredShops: filtered,
-      };
-    }, [shops, query]);
+  const filteredShops = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q
+      ? shops.filter(
+          (s) =>
+            s.shopName.toLowerCase().includes(q) ||
+            (s.phone || "").toLowerCase().includes(q)
+        )
+      : shops;
+  }, [shops, query]);
 
   if (gate === "loading") {
     return (
@@ -380,52 +379,7 @@ export function AdminDashboard() {
           </div>
         )}
 
-        <section
-          aria-label="সিস্টেম সারসংক্ষেপ"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
-        >
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
-                মোট ফার্মেসি
-              </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-                <Building2 className="h-4 w-4" />
-              </span>
-            </div>
-            <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {formatNumberBN(totalCount)}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
-                অ্যাক্টিভ
-              </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
-                <CheckCircle2 className="h-4 w-4" />
-              </span>
-            </div>
-            <p className="mt-3 text-2xl font-bold tracking-tight text-[#059669] tabular-nums">
-              {formatNumberBN(activeCount)}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
-                সাসপেন্ডেড
-              </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                <PauseCircle className="h-4 w-4" />
-              </span>
-            </div>
-            <p className="mt-3 text-2xl font-bold tracking-tight text-red-600 tabular-nums">
-              {formatNumberBN(suspendedCount)}
-            </p>
-          </div>
-        </section>
+        <AdminAnalytics shops={shops} visits={visits} todayISO={todayISO} />
 
         <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <div className="flex flex-col gap-3 border-b border-[#E2E8F0] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">

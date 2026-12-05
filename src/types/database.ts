@@ -237,6 +237,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      site_visits: {
+        Row: {
+          created_at: string;
+          device_type: string;
+          id: string;
+          page_path: string;
+          referrer: string | null;
+          session_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          device_type: string;
+          id?: string;
+          page_path: string;
+          referrer?: string | null;
+          session_id: string;
+        };
+        Update: {
+          created_at?: string;
+          device_type?: string;
+          id?: string;
+          page_path?: string;
+          referrer?: string | null;
+          session_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

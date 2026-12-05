@@ -19,6 +19,7 @@ export interface Shop {
   language: AppLanguage;
   isActive: boolean;
   subscriptionEnd: string;
+  createdAt: string;
 }
 
 export interface Medicine {
