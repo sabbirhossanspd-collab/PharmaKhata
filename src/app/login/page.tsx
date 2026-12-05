@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { PharmaLogo } from "@/components/landing/PharmaLogo";
@@ -10,6 +11,29 @@ import {
   formatSupabaseAuthError,
   getSupabaseBrowserClient,
 } from "@/lib/supabase/client";
+
+async function resolvePostLoginPath(user: User): Promise<"/admin" | "/app"> {
+  if (user.app_metadata?.role === "super_admin") {
+    return "/admin";
+  }
+
+  try {
+    const supabase = getSupabaseBrowserClient();
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profile?.role === "super_admin") {
+      return "/admin";
+    }
+  } catch {
+    // Fall back to /app if profile lookup fails.
+  }
+
+  return "/app";
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,16 +44,19 @@ export default function LoginPage() {
 
   useEffect(() => {
     let active = true;
-    try {
-      const supabase = getSupabaseBrowserClient();
-      supabase.auth.getSession().then(({ data }) => {
-        if (active && data.session) {
-          router.replace("/app");
+    const checkSession = async () => {
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data } = await supabase.auth.getSession();
+        if (active && data.session?.user) {
+          const target = await resolvePostLoginPath(data.session.user);
+          if (active) router.replace(target);
         }
-      });
-    } catch {
-      // Ignore if env vars are missing during preview.
-    }
+      } catch {
+        // Ignore if env vars are missing during preview.
+      }
+    };
+    void checkSession();
     return () => {
       active = false;
     };
@@ -42,7 +69,7 @@ export default function LoginPage() {
 
     try {
       const supabase = getSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
@@ -54,6 +81,12 @@ export default function LoginPage() {
             "ইমেইল বা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।"
           )
         );
+        return;
+      }
+
+      if (data.user) {
+        const target = await resolvePostLoginPath(data.user);
+        router.replace(target);
         return;
       }
 
